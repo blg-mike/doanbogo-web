@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createDefaultPrimaryProgressGuide, DEFAULT_PROGRESS_LINE_THICKNESS, ensurePrimaryProgressGuide, guideRowPosition, keepProgressLinePopoverOpenDuringZoom, migrateProgressGuides, prepareProgressGuidesForDirectInteraction, progressGuideCandidates, progressGuideMoveExceededThreshold, progressLinePopoverPageAnchor, progressLinePopoverPlacement, progressLinePopoverScreenPoint, progressLineStrokeWidth, progressMarkerGeometry, progressMarkerOpacity, progressMarkerProgressFromPointer } from './progressLines'
+import { createDefaultPrimaryProgressGuide, DEFAULT_PROGRESS_LINE_THICKNESS, ensurePrimaryProgressGuide, guideRowPosition, keepProgressLinePopoverOpenDuringZoom, migrateProgressGuides, prepareProgressGuidesForDirectInteraction, progressGuideCandidates, progressGuideMoveExceededThreshold, progressLinePopoverPageAnchor, progressLinePopoverPlacement, progressLinePopoverScreenPoint, progressLineStrokeWidth, progressMarkerGeometry, progressMarkerOpacity, progressMarkerProgressFromPointer, shouldDismissProgressLinePopoverAfterTouch } from './progressLines'
 import type { PageWorkRecord } from './types'
 
 function legacyWork(): PageWorkRecord {
@@ -98,24 +98,23 @@ describe('progress line zoom thickness', () => {
     expect(progressGuideMoveExceededThreshold(10, 20, 16, 26)).toBe(true)
   })
 
-  it('keeps the displayed stroke width continuous from pinch preview through the final PDF raster', () => {
+  it('keeps line thickness proportional to the page when the Viewer resizes', () => {
     const pageWidth = 600
-    const initialCssWidth = 300
-    const initialZoom = 1
-    const nextZoom = 2
-    const previewScale = nextZoom / initialZoom
+    const storedThickness = 4
+    const previewCssWidth = 300
+    const resizedCssWidth = 150
 
-    const previewSvgWidth = progressLineStrokeWidth(4, pageWidth, initialCssWidth, initialZoom)
-    const previewCssWidth = previewSvgWidth * initialCssWidth / pageWidth * previewScale
-    const finalCssWidth = 600
-    const settledSvgWidth = progressLineStrokeWidth(4, pageWidth, finalCssWidth, nextZoom)
-    const settledCssWidth = settledSvgWidth * finalCssWidth / pageWidth
+    const previewStroke = progressLineStrokeWidth(storedThickness)
+    const resizedStroke = progressLineStrokeWidth(storedThickness)
+    const previewCssThickness = previewStroke * previewCssWidth / pageWidth
+    const resizedCssThickness = resizedStroke * resizedCssWidth / pageWidth
 
-    expect(previewCssWidth).toBeCloseTo(8)
-    expect(settledCssWidth).toBeCloseTo(previewCssWidth)
+    expect(previewCssThickness).toBeCloseTo(2)
+    expect(resizedCssThickness).toBeCloseTo(1)
+    expect(previewCssThickness / previewCssWidth).toBeCloseTo(resizedCssThickness / resizedCssWidth)
 
-    const previewMarker = progressMarkerGeometry(100, previewSvgWidth)
-    const settledMarker = progressMarkerGeometry(100, settledSvgWidth)
+    const previewMarker = progressMarkerGeometry(100, previewStroke)
+    const settledMarker = progressMarkerGeometry(100, resizedStroke)
     expect(previewMarker.bottom - previewMarker.top).toBeCloseTo(settledMarker.bottom - settledMarker.top)
   })
 
@@ -130,17 +129,32 @@ describe('progress line zoom thickness', () => {
   })
 
   it('keeps preview and final marker lengths consistent after zoom scaling', () => {
-    const initialCssWidth = 300
-    const nextZoom = 1.25
-    const initialZoom = 1
     const pageWidth = 600
-    const previewScale = nextZoom / initialZoom
-    const previewStroke = progressLineStrokeWidth(4, pageWidth, initialCssWidth, initialZoom)
-    const settledStroke = progressLineStrokeWidth(4, pageWidth, initialCssWidth, nextZoom)
-    const previewMarker = progressMarkerGeometry(200, previewStroke, 1 / previewScale)
-    const settledMarker = progressMarkerGeometry(200, settledStroke)
+    const previewScale = 1.25
+    const initialCssWidth = 300
+    const targetCssWidth = initialCssWidth * previewScale
+    const previewStroke = progressLineStrokeWidth(4)
+    const settledStroke = progressLineStrokeWidth(4)
+    const previewMarker = progressMarkerGeometry(200, previewStroke, pageWidth / initialCssWidth / previewScale)
+    const settledMarker = progressMarkerGeometry(200, settledStroke, pageWidth / targetCssWidth)
 
-    expect((previewMarker.bottom - previewMarker.top) * previewScale).toBeCloseTo(settledMarker.bottom - settledMarker.top)
+    const previewCssLength = (previewMarker.bottom - previewMarker.top) * initialCssWidth / pageWidth * previewScale
+    const settledCssLength = (settledMarker.bottom - settledMarker.top) * targetCssWidth / pageWidth
+
+    expect(previewCssLength).toBeCloseTo(settledCssLength)
+  })
+
+  it('keeps line thickness proportional to page dimensions during zoom preview and final rendering', () => {
+    const pageWidth = 600
+    const initialCssWidth = 300
+    const previewScale = 1.25
+    const targetCssWidth = initialCssWidth * previewScale
+    const previewStroke = progressLineStrokeWidth(4)
+    const settledStroke = progressLineStrokeWidth(4)
+    const previewCssThickness = previewStroke * initialCssWidth / pageWidth * previewScale
+    const settledCssThickness = settledStroke * targetCssWidth / pageWidth
+
+    expect(previewCssThickness).toBeCloseTo(settledCssThickness)
   })
 
   it('renders the marker at twice the line opacity, capped at full opacity', () => {
@@ -179,6 +193,13 @@ describe('progress line popover placement', () => {
     expect(keepProgressLinePopoverOpenDuringZoom('touch', false, true)).toBe(true)
     expect(keepProgressLinePopoverOpenDuringZoom('mouse', false, true)).toBe(false)
     expect(keepProgressLinePopoverOpenDuringZoom('touch', false, false)).toBe(false)
+  })
+
+  it('closes after a single outside touch and keeps open through pinch and cancellation', () => {
+    expect(shouldDismissProgressLinePopoverAfterTouch(0, false, false)).toBe(true)
+    expect(shouldDismissProgressLinePopoverAfterTouch(1, false, false)).toBe(false)
+    expect(shouldDismissProgressLinePopoverAfterTouch(0, true, false)).toBe(false)
+    expect(shouldDismissProgressLinePopoverAfterTouch(0, false, true)).toBe(false)
   })
 })
 

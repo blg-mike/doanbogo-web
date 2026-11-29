@@ -1,5 +1,5 @@
 import { formatNumber, t, translateMessage, type LocaleKey } from './locales/index'
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronRight, Palette, Plus, Trash2, X } from 'lucide-react'
 import { focusBandHeightRatio, focusDimOpacity, guideGeometryForRotation, guidePositionOffsetAfterMove, pageRectToDisplayRect } from './focusGeometry'
@@ -8,7 +8,7 @@ import { ColorPresetButtons } from './ColorPresetButtons'
 import { DESIGN_SYSTEM_COLORS, PROGRESS_LINE_COLOR_PRESETS } from './designTokens'
 import { focusBandHeightFromSlider, focusBandSliderValue, MAX_BAND_HEIGHT, MIN_BAND_HEIGHT, snapFocusBandHeight, stepFocusBandHeight } from './progressLineBand'
 import { useDismissiblePopover } from './useDismissiblePopover'
-import { keepProgressLinePopoverOpenDuringZoom, progressGuideMoveExceededThreshold, progressLinePopoverPageAnchor, progressLinePopoverPlacement, progressLinePopoverScreenPoint, progressLineStrokeWidth, progressMarkerGeometry, progressMarkerOpacity, progressMarkerProgressFromPointer } from './progressLines'
+import { keepProgressLinePopoverOpenDuringZoom, progressGuideMoveExceededThreshold, progressLinePopoverPageAnchor, progressLinePopoverPlacement, progressLinePopoverScreenPoint, progressLineStrokeWidth, progressMarkerGeometry, progressMarkerOpacity, progressMarkerProgressFromPointer, shouldDismissProgressLinePopoverAfterTouch } from './progressLines'
 const minimumLength = 0.2
 type StyleField = 'opacity' | 'thickness' | 'dimOpacity' | 'bandHeightRatio'
 
@@ -57,12 +57,12 @@ function guideThickness(guide: ProgressGuide, defaultThickness: number) {
   return guide.thickness ?? (guide.role === 'reference' ? defaultThickness * 0.5 : Math.max(2, defaultThickness))
 }
 
-function guideStrokeWidth(guide: ProgressGuide, pageWidth: number, cssWidth: number, renderedZoom: number, defaultThickness: number) {
+function guideStrokeWidth(guide: ProgressGuide, defaultThickness: number) {
   return guide.thickness === undefined
     ? guide.role === 'reference'
-      ? Math.max(1, progressLineStrokeWidth(defaultThickness * 0.5, pageWidth, cssWidth, renderedZoom))
-      : Math.max(2, progressLineStrokeWidth(defaultThickness, pageWidth, cssWidth, renderedZoom))
-    : Math.max(0.5, progressLineStrokeWidth(guide.thickness, pageWidth, cssWidth, renderedZoom))
+      ? Math.max(1, progressLineStrokeWidth(defaultThickness * 0.5))
+      : Math.max(2, progressLineStrokeWidth(defaultThickness))
+    : Math.max(0.5, progressLineStrokeWidth(guide.thickness))
 }
 
 function ignoreProgressLineZoomDismiss(target: Element, event: PointerEvent) {
@@ -372,12 +372,44 @@ export function ProgressLineOverlay({ width, height, cssWidth, cssHeight, render
     }
   }, [active, menuGuideId])
 
-  useDismissiblePopover(menuGuideId !== null, menuPanelRef, menuTriggerRef, () => {
+  const closeGuideMenu = useCallback(() => {
     setStyleGuideId(null)
     setMenuGuideId(null)
     setStyleMenuAnchor(null)
     setPopoverPortalTarget(null)
-  }, ignoreProgressLineZoomDismiss)
+  }, [])
+
+  useDismissiblePopover(menuGuideId !== null, menuPanelRef, menuTriggerRef, closeGuideMenu, ignoreProgressLineZoomDismiss)
+
+  useEffect(() => {
+    if (menuGuideId === null) return
+    const activeTouchPointers = new Set<number>()
+    let usedMultipleTouches = false
+
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target
+      if (event.pointerType !== 'touch' || !(target instanceof Element) || !target.closest('.pdf-scroll-area')) return
+      if (menuPanelRef.current?.contains(target) || menuTriggerRef.current?.contains(target)) return
+      activeTouchPointers.add(event.pointerId)
+      if (activeTouchPointers.size > 1) usedMultipleTouches = true
+    }
+
+    const onPointerEnd = (event: PointerEvent) => {
+      if (!activeTouchPointers.delete(event.pointerId)) return
+      const shouldClose = shouldDismissProgressLinePopoverAfterTouch(activeTouchPointers.size, usedMultipleTouches, event.type === 'pointercancel')
+      if (activeTouchPointers.size === 0) usedMultipleTouches = false
+      if (shouldClose) closeGuideMenu()
+    }
+
+    document.addEventListener('pointerdown', onPointerDown, true)
+    document.addEventListener('pointerup', onPointerEnd, true)
+    document.addEventListener('pointercancel', onPointerEnd, true)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true)
+      document.removeEventListener('pointerup', onPointerEnd, true)
+      document.removeEventListener('pointercancel', onPointerEnd, true)
+    }
+  }, [closeGuideMenu, menuGuideId])
 
   useEffect(() => {
     if (!calibration) return
@@ -847,7 +879,7 @@ export function ProgressLineOverlay({ width, height, cssWidth, cssHeight, render
         const start = guide.xStartRatio ?? 0.15
         const end = guide.xEndRatio ?? 0.85
         const y = calibrationFirstPosition * height
-        return <g pointerEvents="none"><line x1={start * width} x2={end * width} y1={y} y2={y} stroke={guide.color ?? defaultColor} strokeWidth={Math.max(2, progressLineStrokeWidth(defaultThickness, width, cssWidth, renderedZoom))} strokeOpacity="0.28" strokeDasharray="10 8" /><text x={start * width + 8} y={Math.max(12, y - 6)} fill={guide.color ?? defaultColor} fontSize={Math.max(10, width / 100)}>{t("현재 단")}</text></g>
+        return <g pointerEvents="none"><line x1={start * width} x2={end * width} y1={y} y2={y} stroke={guide.color ?? defaultColor} strokeWidth={Math.max(2, progressLineStrokeWidth(defaultThickness))} strokeOpacity="0.28" strokeDasharray="10 8" /><text x={start * width + 8} y={Math.max(12, y - 6)} fill={guide.color ?? defaultColor} fontSize={Math.max(10, width / 100)}>{t("현재 단")}</text></g>
       })()}
       {calibrationPreviewPositions.map(({ step, unclamped }) => {
         const guide = displayedGuides.find((item) => item.id === calibration?.guideId)
@@ -857,7 +889,7 @@ export function ProgressLineOverlay({ width, height, cssWidth, cssHeight, render
         const end = guide.xEndRatio ?? 0.85
         const label = step === 0 ? t('현재') : '+' + formatNumber(step)
         return <g key={step} pointerEvents="none" opacity={step === 0 ? 0.36 : 0.24}>
-          <line x1={start * width} x2={end * width} y1={y} y2={y} stroke={guide.color ?? defaultColor} strokeWidth={Math.max(2, progressLineStrokeWidth(defaultThickness, width, cssWidth, renderedZoom))} strokeDasharray="10 8" />
+          <line x1={start * width} x2={end * width} y1={y} y2={y} stroke={guide.color ?? defaultColor} strokeWidth={Math.max(2, progressLineStrokeWidth(defaultThickness))} strokeDasharray="10 8" />
           <text x={start * width + 8} y={Math.max(12, y - 6)} fill={guide.color ?? defaultColor} fontSize={Math.max(10, width / 100)}>{label}{unclamped < 0 || unclamped > 1 ? t(' · 경계') : ''}</text>
         </g>
       })}
@@ -870,7 +902,7 @@ export function ProgressLineOverlay({ width, height, cssWidth, cssHeight, render
         const color = guide.color ?? defaultColor
         const selected = selectedId === guide.id
         const markerX = guide.markerProgress === undefined ? null : (start + (end - start) * guide.markerProgress) * width
-        const stroke = guideStrokeWidth(guide, width, cssWidth, renderedZoom, defaultThickness)
+        const stroke = guideStrokeWidth(guide, defaultThickness)
         const markerGeometry = progressMarkerGeometry(y, stroke, sy / Math.max(previewScale, 0.0001))
         const lineOpacity = guide.opacity ?? (guide.role === 'reference' ? Math.min(defaultOpacity, 0.45) : defaultOpacity)
         return <g key={guide.id}>

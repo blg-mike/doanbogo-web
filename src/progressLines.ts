@@ -10,8 +10,12 @@ export function progressMarkerProgressFromPointer(pointerX: number, start: numbe
   return Math.min(1, Math.max(0, (pointerX - grabOffset - start) / Math.max(0.001, end - start)))
 }
 
-export function progressLineStrokeWidth(thickness: number, pageWidth: number, cssWidth: number, renderedZoom: number) {
-  return thickness * pageWidth / Math.max(cssWidth, 1) * renderedZoom
+export function progressLineStrokeWidth(thickness: number) {
+  return thickness
+}
+
+export function shouldDismissProgressLinePopoverAfterTouch(activeTouchPointers: number, usedMultipleTouches: boolean, cancelled: boolean) {
+  return activeTouchPointers === 0 && !usedMultipleTouches && !cancelled
 }
 
 export function progressLinePopoverPageAnchor(xRatio: number, yOffset: number, guidePosition: number) {
