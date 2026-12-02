@@ -79,13 +79,8 @@ for (const color of ['#557A95', '#5C8167', '#D46A4C']) {
   if (!counterColors.includes(color)) errors.push(`Default counter color ${color} was changed`)
 }
 if (!tokens.includes("DEFAULT_VERTICAL_GUIDE_COLOR = '#4F6B7A'")) errors.push('The vertical guide default color was changed')
-if (!existsSync(path.join(projectRoot, 'src', 'assets', 'fonts', 'PretendardVariable.woff2'))) errors.push('The local Pretendard font is missing')
-if (!existsSync(path.join(projectRoot, 'src', 'assets', 'fonts', 'LICENSE.txt'))) errors.push('The Pretendard license is missing')
-
-const rootDesignPath = path.resolve(projectRoot, '..', 'design_system.md')
-if (existsSync(rootDesignPath) && readFileSync(rootDesignPath, 'utf8') !== designSystem) {
-  errors.push('Repository design_system.md differs from the project root design_system.md')
-}
+if (!existsSync(path.join(projectRoot, 'assets', 'fonts', 'PretendardVariable.woff2'))) errors.push('The local Pretendard font is missing')
+if (!existsSync(path.join(projectRoot, 'assets', 'fonts', 'LICENSE.txt'))) errors.push('The Pretendard license is missing')
 
 if (errors.length) {
   console.error(errors.map((error) => `- ${error}`).join('\n'))

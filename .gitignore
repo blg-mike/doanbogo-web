@@ -9,8 +9,6 @@ node_modules
 dist
 dist-ssr
 /site/
-/portable/*
-!/portable/homepage.html
 coverage
 *.local
 *.tsbuildinfo

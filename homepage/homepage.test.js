@@ -83,7 +83,7 @@ function loadHomepage({ language = 'ko-KR', saved = null, storageUnavailable = f
 
 afterEach(() => vi.useRealTimers())
 
-describe('portable homepage behavior', () => {
+describe('homepage behavior', () => {
   it('provides complete translated copy for every informational route', () => {
     const page = loadHomepage()
     const keys = Object.keys(page.pageMessages.ko)

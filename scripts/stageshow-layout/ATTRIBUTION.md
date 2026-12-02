@@ -6,4 +6,4 @@ This development-only layout checker is adapted from the `stageshow` Codex skill
 - Copyright: Copyright (c) 2026 Benji Taylor
 - License: MIT; see [LICENSE](./LICENSE)
 
-The checker is invoked with `npm run check:layout -- <url>`. It inspects a single browser snapshot and is not visual or motion approval. It is not included in the KnitPeek application runtime or portable output.
+The checker is invoked with `npm run check:layout -- <url>`. It inspects a single browser snapshot and is not visual or motion approval. It is not included in the KnitPeek application runtime or site output.

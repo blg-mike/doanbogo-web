@@ -1,4 +1,4 @@
-import appIconUrl from './assets/yy-app-icon.png'
+import appIconUrl from '../assets/brand/app-icon.png'
 import { formatDate, formatNumber, t } from './locales'
 
 export interface InstagramReportImageItem {

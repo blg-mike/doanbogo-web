@@ -23,7 +23,7 @@
 | Progress | `#00865D` |
 
 Functional colors remain distinct: `#2C2B27`, `#C85E4B`, `#557A95`, `#5C8167`, `#7A6A94`, `#7D7A76`. Counter colors are `#557A95`, `#5C8167`, `#D46A4C`, and `#7A6A94` for repeat counters.
-Pretendard 400·600·700을 `src/assets/fonts/PretendardVariable.woff2`에서 로컬 로드한다. 라이선스는 `src/assets/fonts/LICENSE.txt`다. portable·site 홈페이지에도 같은 폰트를 내장한다.
+Pretendard 400·600·700을 `assets/fonts/PretendardVariable.woff2`에서 로컬 로드한다. 라이선스는 `assets/fonts/LICENSE.txt`다. site 홈페이지도 같은 폰트 파일을 사용한다.
 
 ## 간격·글자·표면
 

@@ -6,9 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "build:portable": "tsc -b && vite build --mode portable && npm run build:homepage",
     "build:homepage": "node scripts/build-homepage.mjs",
-    "build:site": "node scripts/clean-site.mjs && tsc -b && vite build --mode site && node scripts/build-homepage.mjs --output site/index.html --app-url /app/ --canonical-url https://knitpeek.pages.dev/ && node scripts/finalize-site.mjs",
+    "build:site": "node scripts/clean-site.mjs && tsc -b && vite build --mode site && node scripts/build-homepage.mjs && node scripts/finalize-site.mjs",
     "build:deploy": "npm run typecheck && npm run lint && npm test && npm run check:design-system && npm run build:site",
     "preview:site": "vite preview --mode site --base / --outDir site --host 127.0.0.1",
     "check:layout": "node scripts/stageshow-layout/layout.mjs",
@@ -39,7 +38,6 @@
     "typescript": "~6.0.2",
     "vite": "^8.3.0",
     "vite-plugin-pwa": "^1.3.0",
-    "vite-plugin-singlefile": "^2.3.3",
     "vitest": "^5.0.3"
   }
 }

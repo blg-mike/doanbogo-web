@@ -8,12 +8,13 @@ const app = resolve(site, 'app')
 for (const filename of ['google33404f39a80451a4.html', 'naver1f644b8cc6ed553b658077693132e8fb.html', 'robots.txt', 'sitemap.xml']) {
   await copyFile(resolve(root, 'public', filename), resolve(site, filename))
 }
-const [homepage, appHtml, manifest] = await Promise.all([
+const [homepage, homepageJs, appHtml, manifest] = await Promise.all([
   readFile(resolve(site, 'index.html'), 'utf8'),
+  readFile(resolve(site, 'homepage-assets/homepage.js'), 'utf8'),
   readFile(resolve(app, 'index.html'), 'utf8'),
   readFile(resolve(app, 'manifest.webmanifest'), 'utf8').then(JSON.parse),
 ])
-if (!homepage.includes('name="knitpeek-app-url" content="/app/"') || !homepage.includes('location.replace(appUrl + window.location.hash)')) throw new Error('Homepage app route is not configured for /app/.')
+if (!homepage.includes('name="knitpeek-app-url" content="/app/"') || !homepage.includes('src="/homepage-assets/homepage.js"') || !homepageJs.includes('location.replace(appUrl + window.location.hash)')) throw new Error('Homepage app route is not configured for /app/.')
 if (!homepage.includes('<link rel="canonical" href="https://knitpeek.pages.dev/">')) throw new Error('Cloudflare homepage canonical URL is missing.')
 if (manifest.start_url !== '/app/' || manifest.scope !== '/app/' || !appHtml.includes('/app/manifest.webmanifest')) throw new Error('The app PWA manifest is not scoped to /app/.')
 for (const path of appHtml.matchAll(/(?:src|href)="(\/app\/[^"]+)"/g)) await access(resolve(site, path[1].slice('/'.length)))

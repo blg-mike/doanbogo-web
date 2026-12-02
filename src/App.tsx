@@ -73,8 +73,6 @@ function ScreenWakeLock() {
 }
 
 export default function App() {
-  const pwaEnabled = !import.meta.env.VITE_PORTABLE
-
   return (
     <HashRouter>
       <ScreenWakeLock />
@@ -91,7 +89,7 @@ export default function App() {
         <Route path="/chart/:id" element={<Suspense fallback={<BrandLoading kind="chart" requestId="chart-editor-module" layout="screen" />}><ChartEditor /></Suspense>} />
         <Route path="*" element={<Navigate to="/projects" replace />} />
       </Routes>
-      {pwaEnabled && <PwaUpdatePrompt />}
+      <PwaUpdatePrompt />
     </HashRouter>
   )
 }

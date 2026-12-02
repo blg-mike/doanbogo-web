@@ -1,9 +1,9 @@
 # 니트피크 기술 요약
 
-기준일: 2026-10-17. 소스 경로는 별도 표시가 없으면 `doanbogo-web/src` 기준이다.
+기준일: 2026-10-17. 소스 경로는 별도 표시가 없으면 `src` 기준이다.
 
 ## 실행·소스 지도
-React·TypeScript·Vite·PDF.js·IndexedDB 기반이다. `App.tsx`는 시작·미등록 경로를 프로젝트로 연결한다. 일반 빌드는 `dist/`, portable 빌드는 앱·홈페이지 단일 HTML, `npm run build:deploy`는 홈페이지 `site/index.html`과 앱 `site/app/`을 생성한다.
+React·TypeScript·Vite·PDF.js·IndexedDB 기반이다. `App.tsx`는 시작·미등록 경로를 프로젝트로 연결한다. 일반 빌드는 `dist/`(GitHub Pages 앱), `npm run build:site`·`build:deploy`는 홈페이지 `site/index.html`과 앱 `site/app/`을 생성한다.
 
 | 담당 | 소스 |
 |---|---|
@@ -27,7 +27,7 @@ React·TypeScript·Vite·PDF.js·IndexedDB 기반이다. `App.tsx`는 시작·�
 - `useListLayoutMotion`은 안정 ID가 있는 실제 목록의 구성·순서가 변할 때만 140ms `transform`·`opacity` 피드백을 제공한다. 초기 로딩·검색·필터·보기·언어 전환과 드래그 중 항목은 제외한다. 한 열 목록은 정렬·추가·삭제 후 기존 항목을 이동시키고, 표지 그리드는 새 항목만 나타내며 기존 카드 재배치는 즉시 반영한다. ResizeObserver는 구조 크기 변경 때 위치 기준만 갱신하고 값·시간 변경에는 레이아웃 측정을 하지 않는다.
 - `useMenuExit`은 닫기 이벤트·바깥 클릭·Escape·포커스를 즉시 처리한다. 메뉴의 시각적 퇴장 동안 해당 DOM은 `inert`·`aria-hidden`·pointer-events 비활성 상태이며, reduced-motion에서는 즉시 제거한다.
 - `AnimatedNumber`는 프로젝트·보고서 개수, 카운터·타이머·페이지·배율, 차트 크기·배율, 작업시간 요약·통계, 공유 글자수·사진 선택 수의 바뀐 숫자 자리만 굴리고, 카운터 푸터의 단 문구는 `AnimatedCounterMessage`로 전환한다. 팝오버·토스트·공유 메뉴 등장, 접힘 영역 공개, 세그먼트 탭 이동, 막대그래프·진행 막대 채움, 저장 체크 상태는 140~240ms `cubic-bezier(0.22, 1, 0.36, 1)` 전환을 사용한다. 상태·저장·실행 취소는 즉시 반영하고 타이머 초 단위는 화면 낭독기 live 알림에서 제외한다. 무대·필기·드래그 입력에는 숫자나 위치 모션을 추가하지 않으며 reduced-motion은 모든 숫자와 전환을 즉시 표시한다.
-- `scripts/stageshow-layout/`은 라이선스·출처를 기록한 개발 전용 레이아웃 스냅샷 도구다. 앱·portable 런타임에는 포함되지 않는다. 검출 요소가 없거나 브라우저 검사가 실패하면 결과는 `inconclusive`이며, 스냅샷은 별도 시각 검토를 대체하지 않는다.
+- `scripts/stageshow-layout/`은 라이선스·출처를 기록한 개발 전용 레이아웃 스냅샷 도구다. 앱 런타임에는 포함되지 않는다. 검출 요소가 없거나 브라우저 검사가 실패하면 결과는 `inconclusive`이며, 스냅샷은 별도 시각 검토를 대체하지 않는다.
 
 ## 저장 계약
 - IndexedDB `doanbogo-web` v12: documents·pages·viewers·pageWorks·charts·knittingReportEntries·photoPages·pageRecognition·homeProjects·homeReports·preferences. v12 업그레이드는 Viewer의 과거 타임랩 필드와 이력 참조만 제거한다.
@@ -88,21 +88,13 @@ React·TypeScript·Vite·PDF.js·IndexedDB 기반이다. `App.tsx`는 시작·�
 - 터치 정책 기기의 비활성 탭은 PDF/Worker를 해제하고 저장한 영역 상태로 재개한다.
 
 ## 브랜드·홈페이지·전달
-- 로고 원본: `assets/yy-logo-source.png`; 화면 로고: `yy-logo.png`; Apple 아이콘: `yy-app-icon.png`; 파비콘: `yy-favicon.png/.ico`.
-- PWA는 `public/pwa-192.png`, `pwa-512.png`, `pwa-maskable-512.png`와 SVG 자산을 사용한다. 동일한 그린 니트·돋보기 표식이며 기존 파일명은 참조 계약이다.
-- Pretendard는 `assets/fonts/PretendardVariable.woff2`, 라이선스는 같은 폴더의 `LICENSE.txt`다.
-- 홈페이지 소스는 `homepage/index.html·homepage.css·pages.js·homepage.js`와 저장소 내부 `homepage/legal/`이다. `scripts/build-homepage.mjs`가 자산·서체·7개 언어 약관·개인정보 문서를 내장하며, 배포 시 앱 URL을 `/app/`으로 연결한다.
-- 사진 원본 프롬프트와 WebP 자산은 `homepage/assets/CRAFT_IMAGES.md`를 따른다. 홈페이지 빌드는 4개 WebP를 내장하며 진행선·카운터 동작 예시는 SVG·CSS로 표시한다.
+- 정적 자산은 저장소 루트 `assets/`에 모은다. `brand/`: 로고 원본 `logo-source.png`·화면 로고 `logo.png`·Apple 아이콘 `app-icon.png`·파비콘 `favicon.png/.ico/.svg`; `pwa/`: `pwa-192.png`·`pwa-512.png`·`pwa-maskable-512.png`·원본 `pwa-icon.svg`; `homepage/`: 홈페이지 사진·아이콘 스프라이트·뷰어 캡처; `viewer/`: 뷰어 전용 아이콘·배너; `fonts/`: Pretendard와 `LICENSE.txt`.
+- 앱은 `../assets/...`를 import하고, `vite.config.ts`가 PWA 아이콘을 빌드 루트(`pwa-*.png`)로 내보낸다. 매니페스트 아이콘 파일명은 참조 계약이다. `public/`에는 그대로 서비스하는 분석 스크립트·검색엔진 확인 파일·robots·sitemap만 둔다. 모든 브랜드 이미지는 같은 그린 니트·돋보기 표식이다.
+- 홈페이지 소스는 `homepage/index.html·homepage.css·pages.js·homepage.js`와 저장소 내부 `homepage/legal/`이다. `scripts/build-homepage.mjs`가 7개 언어 약관·개인정보 문서를 내장하고 `assets/`의 필요한 파일을 `site/homepage-assets/`로 복사하며 앱 URL을 `/app/`으로 연결한다.
+- 사진 원본 프롬프트와 WebP 자산은 `assets/homepage/CRAFT_IMAGES.md`를 따른다. 홈페이지는 4개 WebP를 사용하며 진행선·카운터 동작 예시는 SVG·CSS로 표시한다.
 - 안내 화면은 `#page/about|guide|features|faq|terms|privacy`다. 법률 문서는 초안 상태와 검토 필요를 표시한다.
 - `scripts/markdown-to-html.mjs`는 HTML을 이스케이프하고 HTTPS 링크만 활성화한다. 단위 테스트는 저장소 밖 문서를 읽지 않는다.
 - 7개 locale와 기기 언어 설정은 재마운트 없이 변경하며 사용자 입력을 보존한다.
 - 웹 main push는 기존 GitHub Pages workflow를 유지한다. Cloudflare Pages는 연결 후 `main`을 운영 배포하고, `npm run build:deploy` 산출물 `site/`를 사용한다. 홈 `/`, 앱 `/app/`, HashRouter 경로 `/app/#/...`다. `site/_headers`는 HTML·서비스워커 재검증과 해시 자산 장기 캐시를 지정한다. 빌드·브라우저·실기 확인은 각각 구분한다.
-
-## Android 내장
-- `doanbogo-app/src/app/index.tsx`가 내장 HTML을 WebView에서 `https://appassets.androidplatform.net/` 출처로 연다. 공개 사이트를 실행 중 내려받는 구조가 아니다.
-- 파일 출력은 요청 ID·순서 확인·청크 ACK·크기 검증 후 Android 공유 화면으로 연결한다. 외부 링크·Escape/뒤로 가기·앱 복귀·프로세스 재생성을 연결한다.
-- `npm run build:preview:android -- --arm64-only`는 웹 portable 재생성→앱 자산 복사→Gradle debug APK를 수행한다. 패키지는 `com.anonymous.doanbogoapp.preview`다.
-- `assets/knitpeek/build-info.json`과 `preview-artifacts/*.apk.json`의 웹 revision·dirty 여부·SHA-256·ABI가 APK 내용의 기준이다. 최신 웹 기능·브랜드가 기존 APK에 자동 적용된다고 판단하지 않는다.
-- 앱별 세부 규칙은 `doanbogo-app/AGENTS.md`를 따른다.
 
 게이지북은 보고서 다음 웹 메뉴인 `#/gaugebook`에서 보고서와 같은 앱 셸과 목록 스타일을 사용한다. 스와치와 사진은 브라우저 IndexedDB의 `knitpeek-gaugebook` 데이터베이스에 저장된다.

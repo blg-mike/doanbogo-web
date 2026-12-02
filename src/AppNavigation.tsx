@@ -5,8 +5,8 @@ import { Ruler, FileText, FolderOpen } from 'lucide-react'
 import WorkspaceLanguageSelect from './WorkspaceLanguageSelect'
 import { useLocale } from './locales'
 import { openAnalyticsSettings } from './analytics'
-import yyLogo from './assets/yy-logo.png'
-import yarnGiftIcon from './assets/yarn-gift-icon.png'
+import yyLogo from '../assets/brand/logo.png'
+import yarnGiftIcon from '../assets/viewer/yarn-gift-icon.png'
 
 export type AppSection = 'projects' | 'reports' | 'gaugebook'
 
@@ -16,9 +16,7 @@ const links: { to: string; label: LocaleKey | '게이지북'; icon: typeof Folde
   { to: '/gaugebook', label: '게이지북', icon: Ruler, section: 'gaugebook' },
 ] as const
 
-const homepageHref = import.meta.env.MODE === 'portable'
-  ? './homepage.html'
-  : import.meta.env.DEV ? '/homepage/' : '/'
+const homepageHref = import.meta.env.DEV ? '/homepage/' : '/'
 
 const analyticsSettingsLabels: Record<string, string> = { ko: '분석 설정', en: 'Analytics settings', ja: '分析設定', de: 'Analyse-Einstellungen', da: 'Analyseindstillinger', nb: 'Analyseinnstillinger', fi: 'Analytiikka-asetukset' }
 

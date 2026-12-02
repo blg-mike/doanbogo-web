@@ -18,11 +18,9 @@ declare global {
 }
 
 export function trackAnalytics(name: AnalyticsEvent, parameters: Record<string, string | number | boolean> = {}) {
-  if (import.meta.env.VITE_PORTABLE) return
   window.KnitPeekAnalytics?.track(name, parameters)
 }
 
 export function openAnalyticsSettings() {
-  if (import.meta.env.VITE_PORTABLE) return
   window.KnitPeekAnalytics?.settings()
 }

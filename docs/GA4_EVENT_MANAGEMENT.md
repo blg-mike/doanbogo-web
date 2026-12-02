@@ -7,7 +7,7 @@
 - 속성: KnitPeek (`562866443`), 웹 스트림: KnitPeek (`16283716090`)
 - 운영 URL: `https://knitpeek.pages.dev`, 측정 ID: `G-38SHZWCP19`
 - 시간대·통화: Asia/Seoul · KRW. 이벤트 및 사용자 데이터 보관: 14개월.
-- Cloudflare Web Analytics는 그대로 유지한다. GA4 태그는 운영 호스트에서만 활성화한다. `VITE_GA_MEASUREMENT_ID`가 배포 빌드에 있을 때만 삽입하며 개발·미리보기·Android·portable 빌드에는 넣지 않는다.
+- Cloudflare Web Analytics는 그대로 유지한다. GA4 태그는 운영 호스트에서만 활성화한다. `VITE_GA_MEASUREMENT_ID`가 배포 빌드에 있을 때만 삽입하며 개발·미리보기 빌드에는 넣지 않는다.
 - GA 태그는 분석 허용 후에만 로드한다. 거부·철회 시 전송을 중지하고 GA 쿠키를 삭제한다. 동의 선택은 브라우저 로컬 저장소에 180일간 저장한다. 광고 저장·광고 개인화·Google Signals는 비활성화한다.
 - HashRouter의 고정 화면 경로를 수동 전송한다. URL의 문서·프로젝트 ID와 비허용 쿼리는 제외한다. GTAG 자동 page_view와 향상된 자동 측정은 끈다.
 - GA4 관리자 설정 확인: Asia/Seoul·KRW, 이벤트·사용자 데이터 보관 14개월, Google Signals 및 향상된 측정 비활성. 이벤트 범위 맞춤 측정기준 17개를 KnitPeek 속성에 등록했다.

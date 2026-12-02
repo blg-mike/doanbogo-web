@@ -41,7 +41,7 @@ h1, h2, h3, p, figure { margin-top: 0; }
 h1, h2, h3 { color: var(--color-text); font-weight: 700; letter-spacing: -.035em; text-wrap: balance; overflow-wrap: anywhere; }
 p { overflow-wrap: anywhere; text-wrap: pretty; }
 [hidden] { display: none !important; }
-.icon-sprite { display: inline-block; width: 25px; height: 20px; flex: none; background-image: url("./assets/generated-icons.png"); background-repeat: no-repeat; background-size: 400% 400%; }
+.icon-sprite { display: inline-block; width: 25px; height: 20px; flex: none; background-image: url("../assets/homepage/generated-icons.png"); background-repeat: no-repeat; background-size: 400% 400%; }
 .icon--pdf { background-position: 0 0; }
 .icon--counter { background-position: 33.3333% 0; }
 .icon--bookmark { background-position: 66.6667% 0; }

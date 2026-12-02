@@ -3,9 +3,9 @@ import { join } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import { viteSingleFile } from 'vite-plugin-singlefile'
 
 const repository = process.env.GITHUB_REPOSITORY?.split('/')[1]
+const pwaIcons = ['pwa-192.png', 'pwa-512.png', 'pwa-maskable-512.png']
 
 function pdfjsFallbackAssets(): Plugin {
   const files = ['openjpeg_nowasm_fallback.js', 'jbig2_nowasm_fallback.js']
@@ -28,25 +28,19 @@ function pdfjsFallbackAssets(): Plugin {
   }
 }
 
-function inlinePortableAppIcons() {
-  const icons = [
-    { href: '/src/assets/yy-favicon.ico', mime: 'image/x-icon', file: 'yy-favicon.ico' },
-    { href: '/src/assets/yy-favicon.png', mime: 'image/png', file: 'yy-favicon.png' },
-    { href: '/src/assets/yy-app-icon.png', mime: 'image/png', file: 'yy-app-icon.png' },
-  ]
+// PWA manifest icons live in assets/pwa and are emitted at the app root.
+function pwaIconAssets(): Plugin {
   return {
-    name: 'inline-portable-app-icons',
-    transformIndexHtml: {
-      order: 'pre' as const,
-      handler(html: string) {
-        return icons.reduce((result, icon) => result.replace(icon.href, 'data:' + icon.mime + ';base64,' + readFileSync(join(process.cwd(), 'src/assets', icon.file)).toString('base64')), html)
-      },
+    name: 'pwa-icon-assets',
+    generateBundle() {
+      for (const file of pwaIcons) {
+        this.emitFile({ type: 'asset', fileName: file, source: readFileSync(join(process.cwd(), 'assets/pwa', file)) })
+      }
     },
   }
 }
 
 export default defineConfig(({ mode }) => {
-  const portable = mode === 'portable'
   const site = mode === 'site'
   const manifest = {
     name: '니트피크',
@@ -65,28 +59,20 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
-    base: site ? '/app/' : portable ? './' : process.env.GITHUB_ACTIONS === 'true' && repository ? '/' + repository + '/' : '/',
-    publicDir: portable ? false : 'public',
-    define: { 'import.meta.env.VITE_PORTABLE': JSON.stringify(portable) },
+    base: site ? '/app/' : process.env.GITHUB_ACTIONS === 'true' && repository ? '/' + repository + '/' : '/',
     plugins: [
       react(),
-      ...(!portable ? [pdfjsFallbackAssets()] : []),
+      pdfjsFallbackAssets(),
+      pwaIconAssets(),
       VitePWA({
-        disable: portable,
         registerType: 'prompt',
-        injectRegister: portable ? false : 'auto',
-        includeAssets: ['pwa-192.png', 'pwa-512.png', 'pwa-maskable-512.png'],
-        manifest: portable ? false : manifest,
+        injectRegister: 'auto',
+        manifest,
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,mjs,bcmap,pfb,ttf,wasm}'],
         },
       }),
-      ...(portable ? [inlinePortableAppIcons(), viteSingleFile({ removeViteModuleLoader: true })] : []),
     ],
-    build: portable || site ? {
-      outDir: site ? 'site/app' : 'portable',
-      emptyOutDir: true,
-      assetsInlineLimit: portable ? Number.MAX_SAFE_INTEGER : undefined,
-    } : undefined,
+    build: site ? { outDir: 'site/app', emptyOutDir: true } : undefined,
   }
 })

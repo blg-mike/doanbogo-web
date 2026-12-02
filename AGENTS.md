@@ -1,7 +1,7 @@
 # 니트피크 작업 기준
 
 프로젝트 이름: 한국어 **니트피크**, 그 외 **KnitPeek**. 기준일: 2026-10-17.
-공통 기능의 기준 소스는 `doanbogo-web`, Android 연결·패키징은 `doanbogo-app`이다.
+웹 전용 서비스이며 홈페이지(`homepage/`)와 뷰어 앱(`src/`)으로 구성된다. 이미지·서체·아이콘은 `assets/`에 모은다.
 
 ## 먼저 확인
 - 화면·기능: `DESIGN.md`; 소스·저장 계약: `Architecture.md`; UI 토큰·팔레트: `design_system.md`.
@@ -25,16 +25,14 @@
 - 브랜드 로고·파비콘·PWA 자산은 같은 니트·돋보기 표식을 사용한다. 자산 경로와 라이선스는 기술 요약을 따른다.
 
 ## 실행·검사
-- 웹 폴더에서 Node.js 24로 실행한다. portable 앱·홈페이지는 `portable/index.html`·`portable/homepage.html`; Cloudflare 산출물은 `npm run build:deploy`가 `site/index.html` 홈페이지와 `site/app/` 앱으로 생성한다.
-- 원본 수정 후 `npm run build:portable`로 둘 다 재생성한다. 생성 HTML은 직접 편집하지 않는다.
-- 기본 검사: `npm run typecheck`, `npm run lint`, `npm test`, `npm run check:design-system`, `npm run build`, `npm run build:portable`.
+- 저장소 루트에서 Node.js 24로 실행한다. Cloudflare 산출물은 `npm run build:site`(검사 포함 `npm run build:deploy`)가 `site/index.html` 홈페이지와 `site/app/` 앱으로 생성한다. 생성 HTML은 직접 편집하지 않는다.
+- 기본 검사: `npm run typecheck`, `npm run lint`, `npm test`, `npm run check:design-system`, `npm run build`, `npm run build:site`.
 - 홈페이지 법률 문서 원본은 `homepage/legal/`에 둔다. 빌드·테스트는 저장소 밖 파일에 의존하지 않게 한다.
 - 타입 검사를 우회한 빌드는 표준 빌드 통과로 보고하지 않는다.
-- 코드 검사·portable 생성·실제 브라우저·Android 실기·GitHub 배포 결과를 구분한다. 기기 성능은 실측 없이 완료로 보고하지 않는다.
-- Android 갱신은 앱의 빌드 스크립트로 웹을 재생성·내장한다. APK는 생성 당시 자산이며 웹 변경을 자동 반영하지 않는다.
+- 코드 검사·빌드·실제 브라우저·배포 결과를 구분한다. 기기 성능은 실측 없이 완료로 보고하지 않는다.
 - Cloudflare Pages는 저장소 루트·Node 24·`main`·`npm run build:deploy`·`site` 출력으로 설정하며, 실제 연결 후 main push가 배포를 시작한다. 기존 GitHub Pages workflow는 유지한다.
-- 커밋·푸시·배포·APK 생성은 해당 사용자 요청 범위에서만 수행한다.
+- 커밋·푸시·배포는 해당 사용자 요청 범위에서만 수행한다.
 
 ## 문서 유지
 - 현재 구현과 다음 작업에 필요한 계약만 짧게 기록한다. 변경 이력·과거 계획·검증 로그를 누적하지 않는다.
-- 루트·웹의 AGENTS·DESIGN·Architecture·디자인시스템을 같은 기준으로 유지한다. 기능별 메모는 해당 소스와 연결한다.
+- AGENTS·DESIGN·Architecture·디자인시스템을 같은 기준으로 유지한다. 기능별 메모는 해당 소스와 연결한다.
