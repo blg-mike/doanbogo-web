@@ -23,18 +23,28 @@ interface Props {
   /** 저장 실패 시 false. 시트는 입력을 유지한다. */
   onSave: (guide: PatternGuide | null) => Promise<boolean>
   onClose: () => void
+  /** 업로드 후 자동으로 읽어 둔 도안 글. 사이즈가 여럿이면 사이즈 고르기부터 시작한다. */
+  initialOffer?: { lines: PatternLine[]; sizes: string[] }
+  /** 바로 켜기에 실패해 시트로 넘어왔을 때 보여줄 안내 */
+  initialMessage?: string
 }
 
 const counterLabel = (counter: CounterSnapshot) => counter.name
 
-export default function PatternGuideSheet({ documentId, guide, counters, mainCounterId, onSave, onClose }: Props) {
-  const [stage, setStage] = useState<Stage>(guide ? { kind: 'edit' } : { kind: 'start' })
-  const [text, setText] = useState(() => guide ? patternToText(guide.parts) : '')
-  const [message, setMessage] = useState('')
+export default function PatternGuideSheet({ documentId, guide, counters, mainCounterId, onSave, onClose, initialOffer, initialMessage }: Props) {
+  // 사이즈가 하나인 제안은 검토 화면에서 시작한다(바로 켜기에 실패했거나 연결할 카운터가 없을 때).
+  const [initialResult] = useState(() => {
+    if (!initialOffer || initialOffer.sizes.length > 1) return null
+    const result = parsePattern(initialOffer.lines, { sizeIndex: 0 })
+    return result.parts.length ? result : null
+  })
+  const [stage, setStage] = useState<Stage>(() => initialOffer && initialOffer.sizes.length > 1 ? { kind: 'size', lines: initialOffer.lines, sizes: initialOffer.sizes } : initialResult ? { kind: 'review', result: initialResult } : guide ? { kind: 'edit' } : { kind: 'start' })
+  const [text, setText] = useState(() => initialResult ? patternToText(initialResult.parts) : guide ? patternToText(guide.parts) : '')
+  const [message, setMessage] = useState(initialMessage ?? '')
   const [saving, setSaving] = useState(false)
   const [counterId, setCounterId] = useState(() => guide?.counterId ?? mainCounterId ?? counters[0]?.id ?? '')
-  const [size, setSize] = useState(guide?.size ?? '')
-  const [sizes, setSizes] = useState<string[]>(guide?.sizes ?? [])
+  const [size, setSize] = useState(initialResult?.size ?? guide?.size ?? '')
+  const [sizes, setSizes] = useState<string[]>(initialResult?.sizes ?? guide?.sizes ?? [])
   const abortRef = useRef<AbortController | null>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
 
@@ -94,6 +104,7 @@ export default function PatternGuideSheet({ documentId, guide, counters, mainCou
     }
   }
 
+  /** 새로 켤 때는 바로 적용하고, 이미 있는 안내를 바꿀 때만 검토 화면을 보여준다. */
   function review(lines: PatternLine[], sizeIndex: number) {
     const result = parsePattern(lines, { sizeIndex })
     if (!result.parts.length) {
@@ -105,17 +116,18 @@ export default function PatternGuideSheet({ documentId, guide, counters, mainCou
     setSizes(result.sizes)
     setText(patternToText(result.parts))
     setStage({ kind: 'review', result })
+    if (!guide) void save(result.parts, result)
   }
 
-  async function save(parts: PatternPart[]) {
+  async function save(parts: PatternPart[], meta: { size: string; sizes: string[] } = { size, sizes }) {
     if (!counterId) { setMessage(t('연결할 카운터가 없어요. 카운터를 먼저 추가해 주세요.')); return }
     setSaving(true)
     setMessage('')
     const activePartId = parts.some((part) => part.id === guide?.activePartId) ? guide!.activePartId : parts[0]?.id ?? null
-    const ok = await onSave({ version: 1, counterId, activePartId, parts, updatedAt: Date.now(), ...(size ? { size } : {}), ...(sizes.length ? { sizes } : {}) })
+    const ok = await onSave({ version: 1, counterId, activePartId, parts, updatedAt: Date.now(), ...(meta.size ? { size: meta.size } : {}), ...(meta.sizes.length ? { sizes: meta.sizes } : {}) })
     setSaving(false)
     if (ok) onClose()
-    else setMessage(t('도안 지시를 저장하지 못했어요. 입력은 그대로 두었으니 다시 시도해 주세요.'))
+    else setMessage(t('단별 안내를 저장하지 못했어요. 입력은 그대로 두었으니 다시 시도해 주세요.'))
   }
 
   function saveText() {
@@ -130,12 +142,12 @@ export default function PatternGuideSheet({ documentId, guide, counters, mainCou
   }
 
   async function remove() {
-    if (!window.confirm(t('도안 지시를 삭제할까요? 카운터 숫자는 그대로 남아요.'))) return
+    if (!window.confirm(t('단별 안내를 삭제할까요? 카운터 숫자는 그대로 남아요.'))) return
     setSaving(true)
     const ok = await onSave(null)
     setSaving(false)
     if (ok) onClose()
-    else setMessage(t('도안 지시를 저장하지 못했어요. 입력은 그대로 두었으니 다시 시도해 주세요.'))
+    else setMessage(t('단별 안내를 저장하지 못했어요. 입력은 그대로 두었으니 다시 시도해 주세요.'))
   }
 
   const counterSelect = counters.length > 1 && <label className="pattern-sheet-field">{t('연결할 카운터')}
@@ -144,12 +156,12 @@ export default function PatternGuideSheet({ documentId, guide, counters, mainCou
 
   return createPortal(<div className="pattern-sheet-backdrop" onPointerDown={(event) => { if (event.target === event.currentTarget && !saving) close() }}>
     <div ref={dialogRef} className="pattern-sheet" role="dialog" aria-modal="true" aria-labelledby="pattern-sheet-title" tabIndex={-1}>
-      <header><h2 id="pattern-sheet-title">{t('도안 지시')}</h2><button type="button" className="pattern-guide-icon" aria-label={t('닫기')} disabled={saving} onClick={close}><X size={20} /></button></header>
+      <header><h2 id="pattern-sheet-title">{t('단별 안내')}</h2><button type="button" className="pattern-guide-icon" aria-label={t('닫기')} disabled={saving} onClick={close}><X size={20} /></button></header>
       <div className="pattern-sheet-body">
         {stage.kind === 'start' && <>
           <p className="pattern-sheet-description">{t('도안 글을 파트·단별 지시로 나눠 카운터와 함께 보여줘요. 모든 처리는 이 기기 안에서 해요.')}</p>
           <div className="pattern-sheet-actions vertical">
-            <button type="button" className="primary" onClick={() => void readPdf()}>{t('PDF에서 읽기')}</button>
+            <button type="button" className="primary" onClick={() => void readPdf()}>{t('단별 안내 켜기')}</button>
             <button type="button" onClick={() => { setText(text || '## 파트 1\n1단: '); setStage({ kind: 'edit' }) }}>{t('직접 입력')}</button>
           </div>
         </>}
@@ -159,9 +171,9 @@ export default function PatternGuideSheet({ documentId, guide, counters, mainCou
           <button type="button" onClick={() => abortRef.current?.abort()}>{t('취소')}</button>
         </div>}
         {stage.kind === 'size' && <>
-          <p className="pattern-sheet-description">{t('이 도안은 {count}가지 사이즈가 있어요. 뜨려는 사이즈를 골라 주세요.', { count: stage.sizes.length })}</p>
+          <p className="pattern-sheet-description">{t('이 도안은 {count}가지 사이즈가 있어요. 뜨려는 사이즈를 고르면 바로 켜져요.', { count: stage.sizes.length })}</p>
           <div className="pattern-sheet-sizes" role="group" aria-label={t('사이즈')}>
-            {stage.sizes.map((name, index) => <button type="button" key={name + index} onClick={() => review(stage.lines, index)}>{name}</button>)}
+            {stage.sizes.map((name, index) => <button type="button" key={name + index} disabled={saving} onClick={() => review(stage.lines, index)}>{name}</button>)}
           </div>
           <div className="pattern-sheet-actions"><button type="button" onClick={() => setStage(guide ? { kind: 'edit' } : { kind: 'start' })}>{t('취소')}</button></div>
         </>}
@@ -183,7 +195,7 @@ export default function PatternGuideSheet({ documentId, guide, counters, mainCou
         </>}
         {stage.kind === 'edit' && <>
           <p className="pattern-sheet-description">{t("'## 제목', '※ 메모', '3단(RS): 지시', '2~33단: 지시' 형식으로 적어요.")}</p>
-          <textarea className="pattern-sheet-text" aria-label={t('도안 지시 글')} value={text} disabled={saving} spellCheck={false} onChange={(event) => { setText(event.currentTarget.value); setMessage('') }} />
+          <textarea className="pattern-sheet-text" aria-label={t('단별 안내 글')} value={text} disabled={saving} spellCheck={false} onChange={(event) => { setText(event.currentTarget.value); setMessage('') }} />
           {counterSelect}
           <div className="pattern-sheet-actions">
             {guide ? <button type="button" className="danger" disabled={saving} onClick={() => void remove()}>{t('삭제')}</button>

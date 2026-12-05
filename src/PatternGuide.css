@@ -591,3 +591,24 @@
   opacity: .5;
   cursor: default;
 }
+
+/* 업로드 후 한 번 보여주는 단별 안내 제안(연한 초록 비차단 알림) */
+.pattern-guide-offer { position: absolute; z-index: 40; left: 50%; bottom: calc(var(--viewer-footer-controls-height, 44px) + var(--viewer-footer-work-tools-height, 44px) + 12px); width: max-content; max-width: min(560px, calc(100% - 24px)); display: flex; align-items: center; gap: 8px; box-sizing: border-box; padding: 6px 6px 6px 14px; border: 1px solid color-mix(in srgb, var(--color-primary) 22%, transparent); border-radius: 12px; color: var(--color-text); background: var(--color-primary-soft); box-shadow: 0 4px 16px rgba(15, 23, 42, .12); transform: translateX(-50%); font-size: var(--font-control); line-height: 1.4; animation: ui-centered-toast-enter 160ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.pattern-guide-offer > svg { flex: 0 0 auto; color: var(--color-primary); }
+.pattern-guide-offer > span { min-width: 0; flex: 1 1 auto; }
+.pattern-guide-offer-accept { min-height: 44px; flex: 0 0 auto; padding: 0 14px; border: 0; border-radius: 9px; color: var(--color-primary-text); background: var(--color-primary); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.pattern-guide-offer-accept:hover { background: var(--color-primary-hover); }
+.pattern-guide-offer-close { width: 44px; height: 44px; display: grid; flex: 0 0 44px; place-items: center; padding: 0; border: 0; border-radius: 9px; color: var(--color-text-secondary); background: transparent; cursor: pointer; }
+.pattern-guide-offer-close:hover { color: var(--color-primary); background: color-mix(in srgb, var(--color-primary) 10%, transparent); }
+.pattern-guide-offer button:disabled { opacity: .55; cursor: default; }
+@media (max-width: 1023px) { .pattern-guide-offer { bottom: calc(var(--viewer-footer-controls-height, 52px) + var(--viewer-thumbnail-strip-height, 0px) + var(--viewer-thumbnail-feedback-height, 0px) + 12px); } }
+@media (max-width: 600px) { .pattern-guide-offer { width: calc(100% - 24px); padding-left: 12px; } }
+@media (prefers-reduced-motion: reduce) { .pattern-guide-offer { animation: none; } }
+
+/* 헤더의 단별 안내 진입 버튼: 넓은 화면에서만 글자를 붙인다. */
+.viewer-header .viewer-pattern-guide-toggle { width: 44px; min-width: 44px; height: 44px; justify-content: center; padding: 0; }
+.viewer-header .viewer-pattern-guide-toggle span { display: none; }
+@media (min-width: 1280px) {
+  .viewer-header .viewer-pattern-guide-toggle { width: auto; padding-inline: 10px; }
+  .viewer-header .viewer-pattern-guide-toggle span { display: inline; }
+}

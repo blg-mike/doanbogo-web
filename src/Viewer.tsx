@@ -3,7 +3,7 @@ import { trackAnalytics } from './analytics'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent as ReactDragEvent, type FormEvent as ReactFormEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type UIEvent as ReactUIEvent } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Bell, Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleHelp, Columns2, Eraser, Eye, EyeClosed, EyeOff, Files, Grid3X3, Highlighter, LassoSelect, Maximize2, Minus, Minimize2, MoreHorizontal, MousePointer2, Pencil, Plus, Redo2, RefreshCw, ScanLine, Settings2, Square, Type, Undo2, X, ZoomIn } from 'lucide-react'
+import { ArrowLeft, Bell, Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleHelp, Columns2, Eraser, Eye, EyeClosed, EyeOff, Files, Grid3X3, Highlighter, LassoSelect, ListChecks, Maximize2, Minimize2, Minus, MoreHorizontal, MousePointer2, Pencil, Plus, Redo2, RefreshCw, ScanLine, Settings2, Square, Type, Undo2, X, ZoomIn } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import BrandLoading from './BrandLoading'
 import { AnimatedNumber } from './AnimatedNumber'
@@ -49,6 +49,8 @@ import ViewerTutorial from './ViewerTutorial'
 import PatternGuideBar from './PatternGuideBar'
 import PatternGuideSheet from './PatternGuideSheet'
 import { patternGuideView, patternPartState, restorePatternPartState, switchPatternPart, counterRow as patternCounterRow } from './patternGuide'
+import { createPatternGuide, usePatternGuideOffer, writeOfferState, type PatternGuideOffer } from './patternGuideOffer'
+import { parsePattern } from './patternParser'
 import { viewerTutorialSteps } from './ViewerTutorialUtils'
 
 type Size = { width: number; height: number }
@@ -469,6 +471,10 @@ export default function Viewer() {
   const mainCounterBases = counters.filter((counter) => counter.kind === 'simple' && counter.unit === 'row' && !counter.linkedToId)
   const mainCounter = mainCounterBases.find((counter) => counter.id === snapshot?.counterMainId) ?? mainCounterBases[0]
   const patternView = snapshot ? patternGuideView(snapshot.patternGuide, counters) : null
+  const { offer: patternOffer, settle: settlePatternOffer } = usePatternGuideOffer(id, !reportMode && loadedId === id && Boolean(pdf) && Boolean(snapshot) && !snapshot?.patternGuide && documentKind === 'pdf')
+  const [patternSheetOffer, setPatternSheetOffer] = useState<{ offer: PatternGuideOffer; message?: string } | null>(null)
+  const [patternOfferSaving, setPatternOfferSaving] = useState(false)
+  const patternGuideButtonRef = useRef<HTMLButtonElement>(null)
   const mainCounterCanStepBack = Boolean(snapshot && mainCounter && mainCounter.value > 1 && findCounterRewindCheckpoint(snapshot.counterHistory ?? [], counters, mainCounter.id, mainCounter.value - 1))
   const auxiliaryCounters = counters.filter((counter) => counter.id !== mainCounter?.id)
   const [counterRowEditing, setCounterRowEditing] = useState(false)
@@ -1907,6 +1913,7 @@ export default function Viewer() {
     setSnapshot(updated)
     try {
       await saveViewerWithNotice(updated)
+      if (next) writeOfferState(id, 'accepted')
       return true
     } catch {
       if (snapshotRef.current === updated) {
@@ -1922,8 +1929,33 @@ export default function Viewer() {
     setPatternSheetOpen(true)
   }
 
+  /** 제안 알림의 '켜기': 사이즈가 하나면 바로 켜고, 여럿이거나 저장에 실패하면 시트에서 이어 간다. */
+  async function acceptPatternOffer() {
+    const offer = patternOffer
+    if (!offer || patternOfferSaving) return
+    const counterId = mainCounter?.id ?? counters[0]?.id ?? ''
+    const guide = offer.sizes.length > 1 ? null : createPatternGuide(parsePattern(offer.lines, { sizeIndex: 0 }), counterId)
+    if (!guide) {
+      setPatternSheetOffer({ offer })
+      openPatternGuideSheet(patternGuideButtonRef.current)
+      return
+    }
+    setPatternOfferSaving(true)
+    const ok = await savePatternGuide(guide)
+    setPatternOfferSaving(false)
+    if (ok) {
+      settlePatternOffer('accepted')
+      // 알림이 사라지므로 포커스를 헤더의 단별 안내 버튼으로 옮긴다.
+      window.requestAnimationFrame(() => patternGuideButtonRef.current?.focus())
+      return
+    }
+    setPatternSheetOffer({ offer, message: t('단별 안내를 저장하지 못했어요. 입력은 그대로 두었으니 다시 시도해 주세요.') })
+    openPatternGuideSheet(patternGuideButtonRef.current)
+  }
+
   function closePatternGuideSheet() {
     setPatternSheetOpen(false)
+    setPatternSheetOffer(null)
     const target = patternSheetReturnFocusRef.current
     patternSheetReturnFocusRef.current = null
     window.requestAnimationFrame(() => { if (target?.isConnected) target.focus() })
@@ -3224,6 +3256,7 @@ export default function Viewer() {
       {annotationLimitNotice && <div className="viewer-limit-notice" role="status" aria-live="polite">{annotationLimitNotice}</div>}
       {showZoomHint && !reportMode && <aside className="viewer-zoom-hint" role="status"><span>{t("마우스 휠로 확대 · 이동 도구에서 드래그로 이동")}</span><button type="button" aria-label={t("확대·이동 안내 닫기")} onClick={() => setShowZoomHint(false)}><X size={15} /></button></aside>}
       {!reportMode && counterAlertPending && <CounterAlertToast key={`${id}:${currentCounterAlerts.key}`} alerts={currentCounterAlerts.alerts} counters={counters} />}
+      {!reportMode && patternOffer && !patternSheetOpen && !counterAlertPending && <aside className="pattern-guide-offer" role="status" aria-live="polite"><ListChecks size={18} aria-hidden="true" /><span>{t('이 도안으로 단별 안내를 만들 수 있어요')}</span><button type="button" className="pattern-guide-offer-accept" disabled={patternOfferSaving || counterActionSaving || counterSettingsSaving} onClick={() => void acceptPatternOffer()}>{t('단별 안내 켜기')}</button><button type="button" className="pattern-guide-offer-close" aria-label={t('단별 안내 제안 닫기')} title={t('단별 안내 제안 닫기')} disabled={patternOfferSaving} onClick={() => { settlePatternOffer('dismissed'); window.requestAnimationFrame(() => patternGuideButtonRef.current?.focus()) }}><X size={18} aria-hidden="true" /></button></aside>}
       {focusView && !reportMode && <button ref={focusRestoreButtonRef} type="button" className="viewer-focus-restore" aria-label={t('집중 보기 끄기')} title={t('집중 보기 끄기')} onClick={toggleFocusView}><Maximize2 size={20} /><span>{t('집중 보기 끄기')}</span></button>}
       <header className="viewer-header">
         <div className="viewer-brand"><img src={yyLogo} alt={t("도안보고 로고")} /><small>{t("YY공동제작")}</small></div>
@@ -3237,6 +3270,7 @@ export default function Viewer() {
               <button type="button" className="viewer-action viewer-header-icon-action" aria-label={t('다시 실행')} title={t('다시 실행')} disabled={!canRedo} onClick={() => undoRedo('redo')}><Redo2 size={18} /></button>
             </div>
             <button ref={viewerTutorialHelpRef} type="button" className="viewer-action viewer-tutorial-help" aria-label={t('뷰어 사용법')} title={t('뷰어 사용법')} disabled={tutorialBlocked} onClick={startViewerTutorial}><CircleHelp size={18} /><span>{t('뷰어 사용법')}</span></button>
+            <button ref={patternGuideButtonRef} type="button" className="viewer-action viewer-pattern-guide-toggle" aria-label={t('단별 안내')} title={t('단별 안내')} onClick={(event) => { if (patternOffer) setPatternSheetOffer({ offer: patternOffer }); openPatternGuideSheet(event.currentTarget) }}><ListChecks size={18} aria-hidden="true" /><span>{t('단별 안내')}</span></button>
             <button data-viewer-tutorial-target="split" className={'viewer-action viewer-split-toggle ' + (snapshot.split ? 'selected' : '')} aria-label={snapshot.split ? t('한 영역 보기') : t('두 영역 보기')} title={snapshot.split ? t('한 영역 보기') : t('두 영역 보기')} aria-pressed={snapshot.split} onClick={toggleSplit}><Columns2 size={18} /><span>{snapshot.split ? t('한 영역 보기') : t('두 영역 보기')}</span></button>
             <button ref={desktopFocusTriggerRef} type="button" className={'viewer-action viewer-focus-toggle' + (focusView ? ' selected' : '')} data-focus-view-trigger data-viewer-tutorial-target="focus" aria-label={t('집중 보기 켜기')} title={t('집중 보기 켜기')} aria-pressed={focusView} disabled={focusViewBlocked} onClick={toggleFocusView}><Minimize2 size={19} /></button>
             <div className="viewer-header-more-anchor">
@@ -3268,7 +3302,7 @@ export default function Viewer() {
         {!reportMode && counterPanelVisible && <CounterPanel snapshot={snapshot} counters={counters} timerLinkMode={counterTimerMode} counterPanelRequest={counterPanelRequest} onChange={updateCounterPanel} onUndo={undoCounterAction} onRepeatStep={stepRepeatCounterAction} onCounterStep={stepAuxiliaryCounterAction} counterActionSaving={counterActionSaving} onSettingsSave={saveCounterSettings} onTimerLinkModeChange={changeCounterTimerLinkMode} onSnapshotUpdate={updateCounterSnapshot} triggerRef={counterPanelFocusRef} onCounterAdded={revealFooterCounter} onSavingChange={setCounterSettingsSaving} onOpenPatternGuide={openPatternGuideSheet} patternGuide={snapshot.patternGuide} onClose={() => { setSavedCounterSession({ documentId: id, visible: false }); setCounterSettingsSaving(false) }} />}
       </section>
       {!reportMode && snapshot.patternGuide && patternView && <PatternGuideBar guide={snapshot.patternGuide} view={patternView} compact={focusView} disabled={counterActionSaving || counterSettingsSaving} onSwitchPart={switchPatternGuidePart} onMoveToRow={movePatternGuideRow} onEdit={() => openPatternGuideSheet()} />}
-      {!reportMode && patternSheetOpen && <PatternGuideSheet documentId={id} guide={snapshot.patternGuide} counters={counters} mainCounterId={mainCounter?.id} onSave={savePatternGuide} onClose={closePatternGuideSheet} />}
+      {!reportMode && patternSheetOpen && <PatternGuideSheet documentId={id} guide={snapshot.patternGuide} counters={counters} mainCounterId={mainCounter?.id} onSave={savePatternGuide} onClose={closePatternGuideSheet} initialOffer={patternSheetOffer?.offer} initialMessage={patternSheetOffer?.message} />}
       <section className={'viewer-footer' + (thumbnailCollapsed ? ' thumbnail-collapsed' : '')}>
         <div className="viewer-footer-control-row">
         {!reportMode && <div className="viewer-footer-work-tools" role="group" aria-label={t('카운터')}>
