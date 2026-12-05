@@ -34,7 +34,7 @@
 | `language_changed` | 홈·앱 언어 선택 변경 | `language`, `previous_language` | 허용 locale 또는 `auto`만 전송 | 탐색 |
 | `support_clicked` | 실 한 볼 선물하기 링크 선택 | `location` | 후원 위치만 전송. 외부 URL·링크 문구는 제외 | 이벤트, 탐색 |
 | `import_started` | PDF·사진 파일 선택기 열기 | `file_type` | 선택기 동작당 한 번. 파일명 미수집 | 이벤트, 탐색 |
-| `import_completed` | PDF·사진 자료가 로컬 저장되고 목록 갱신 | `file_type` | 선택 작업당 완료 이벤트. 파일 수·이름 미수집 | 이벤트, 퍼널 탐색 |
+| `import_completed` | PDF·사진 자료가 로컬 저장되고 목록 갱신(Viewer `페이지 추가`도 같은 이벤트·`file_type`·오류 코드 사용) | `file_type` | 선택 작업당 완료 이벤트. 파일 수·이름 미수집 | 이벤트, 퍼널 탐색 |
 | `import_failed` | 파일 가져오기 일부 또는 전체 실패 | `file_type`, 고정 `error_code` | 오류 코드는 코드에 정의된 목록으로 매핑. 오류 원문 미수집 | 이벤트, 퍼널 탐색 |
 | `viewer_opened` | 문서 데이터와 뷰어가 준비됨 | `document_type` | 뷰어 문서 ID마다 한 번, ID 미전송 | 실시간, 이벤트, 퍼널 탐색 |
 | `feature_used` | 카운터·타이머·진행선·필기·차트·보고서의 의도된 실행 | `feature_name`, `action` | 고정 허용 목록만 사용. 초 단위·드래그·입력 변경은 제외 | 이벤트, 탐색 |

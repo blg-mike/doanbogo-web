@@ -51,13 +51,23 @@
   --control-radius: 10px;
   --panel-radius: 16px;
   --badge-radius: 8px;
+  /* 글자 역할: 숫자 강조 32 · 화면 제목 24 · 섹션/대화상자 제목 18 · 항목 제목/본문 입력 16 · 조작/라벨/보조 설명 14 · 메타 13 · 최소(배지) 12 */
+  --font-display: 32px;
   --font-title: 24px;
   --font-section: 18px;
   --font-label: 16px;
+  --font-body: 16px;
+  --font-control: 14px;
   --font-description: 14px;
+  --font-meta: 13px;
+  --font-micro: 12px;
   --icon-size: 20px;
   --icon-stroke: 1.75;
   --motion-ui: 150ms;
+}
+/* 좁은 화면: 큰 제목·숫자 강조만 한 단계 낮춘다. 본문·조작·최소 글자는 PC와 같다. */
+@media (max-width: 600px) {
+  :root { --font-display: 28px; --font-title: 22px; }
 }
 * { box-sizing: border-box; }
 html, body, #root { width: 100%; min-width: 320px; min-height: 100%; margin: 0; }

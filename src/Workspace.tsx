@@ -6,7 +6,7 @@ import { addDocument, appendPhotoPages, createPhotoFolder, duplicateChart, dupli
 import { inspectPdf, pdfErrorMessage } from './pdf'
 import { PhotoPreparationError, preparePhotoFile, sortPhotoFiles, type PhotoPreparationErrorCode } from './photoImages'
 import { chartSvg } from './charts'
-import type { ChartDocument, DocumentRecord, HomeProject, SortMode, ViewMode } from './types'
+import type { ChartCraft, ChartDocument, DocumentRecord, HomeProject, SortMode, ViewMode } from './types'
 import { formatWorkTime } from './workTime'
 import AppNavigation from './AppNavigation'
 import { AnimatedNumber } from './AnimatedNumber'
@@ -66,6 +66,18 @@ function ChartPreview({ chart }: { chart: ChartDocument }) {
     return () => URL.revokeObjectURL(nextUrl)
   }, [chart])
   return url ? <img className="chart-preview-image" src={url} alt="" /> : <span className="cover-placeholder"><Grid3X3 size={32} /></span>
+}
+
+function chartCraftLabel(craft: ChartCraft): LocaleKey {
+  if (craft === 'crochet') return '코바늘 · 자유 형식'
+  if (craft === 'knitting') return '대바늘 · 색상'
+  if (craft === 'crossStitch') return '십자수 도안'
+  if (craft === 'diamondPainting') return '보석십자수 도안'
+  if (craft === 'fuseBeads') return '비즈 공예 도안'
+  if (craft === 'macramePixel') return '픽셀 마크라메 도안'
+  if (craft === 'latchHook') return '래치훅 도안'
+  if (craft === 'quilt') return '퀼트 도안'
+  return '기타 모눈 도안'
 }
 
 type LibraryItem = { type: 'document'; record: DocumentRecord } | { type: 'chart'; record: ChartDocument }
@@ -431,11 +443,11 @@ export default function Workspace() {
             ) : (
               <article key={'chart-' + item.record.id} data-layout-motion-key={'chart-' + item.record.id} className={'document-card chart-document-card ' + (view === 'list' ? 'list-card' : '')}>
                 <button className="cover-button chart-cover-button" onClick={() => navigate('/projects/chart/' + item.record.id)} aria-label={t('{name} 상세', { name: item.record.title })}>
-                  <ChartPreview chart={item.record} /><span className="chart-kind-label">{item.record.craft === 'knitting' ? t('대바늘 · 색상') : t('코바늘 · 자유 형식')}</span>
+                  <ChartPreview chart={item.record} /><span className="chart-kind-label">{t(chartCraftLabel(item.record.craft))}</span>
                 </button>
                 <div className="document-info">
                   <div className="card-title-line"><button className="card-title" onClick={() => navigate('/projects/chart/' + item.record.id)} title={item.record.title}>{item.record.title}</button><button className="card-more" aria-label={t('{name} 메뉴', { name: item.record.title })} onClick={() => openChartMenu(item.record)}><MoreHorizontal size={20} /></button></div>
-                  <p className="document-meta">{item.record.craft === 'knitting' ? `${item.record.width}코 × ${item.record.height}단` : `${item.record.objects.length}개 기호`} <span>·</span>{t(" 차트")}</p>
+                  <p className="document-meta">{item.record.craft === 'crochet' ? `${item.record.objects.length}개 기호` : `${item.record.width}코 × ${item.record.height}단`} <span>·</span>{t(" 차트")}</p>
                 </div>
               </article>
             ))}
@@ -467,7 +479,7 @@ export default function Workspace() {
       {dialog === 'chart-menu' && selectedChart && <Modal title={t("차트 관리")} onClose={() => setDialog(null)}><div className="action-list">
         <button onClick={() => { setChartTitleDraft(selectedChart.title); setDialog('chart-rename') }}>{t("이름 변경")}<span>{t("워크스페이스 카드에 표시되는 이름")}</span></button>
         <button onClick={() => void duplicateChart(selectedChart.id).then(() => { setDialog(null); void refresh(); setNotice(t('차트 사본을 만들었습니다.')) }).catch(() => setNotice(t('차트 사본을 만들지 못했습니다.')))}>{t("차트 복사")}<span>{t("색칠, 기호와 레이어를 모두 복사합니다")}</span></button>
-        <button onClick={() => { setDialog(null); void openChart(selectedChart) }}>{t("차트 편집")}<span>{selectedChart.craft === 'knitting' ? t('대바늘 색상 차트') : t('코바늘 Free Form 차트')}</span></button>
+        <button onClick={() => { setDialog(null); void openChart(selectedChart) }}>{t("차트 편집")}<span>{t(chartCraftLabel(selectedChart.craft))}</span></button>
         <button className="danger-action" onClick={() => setDialog('chart-delete')}>{t("휴지통으로 이동")}<span>{t("차트는 휴지통에서 복구할 수 있습니다")}</span></button>
       </div></Modal>}
       {dialog === 'chart-rename' && selectedChart && <Modal title={t("차트 이름 변경")} onClose={() => setDialog(null)}><form className="modal-form" onSubmit={(event) => void saveChartTitle(event)}><label htmlFor="chart-title-draft">{t("차트 이름")}</label><input id="chart-title-draft" autoFocus maxLength={120} value={chartTitleDraft} onChange={(event) => setChartTitleDraft(event.target.value)} /><div className="modal-actions"><button type="button" className="secondary-button" onClick={() => setDialog('chart-menu')}>{t("취소")}</button><button className="primary-button" type="submit"><Check size={17} />{t("저장")}</button></div></form></Modal>}

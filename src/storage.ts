@@ -556,12 +556,19 @@ export async function createPhotoFolder(fileName: string, photos: NewPhotoPage[]
   return record
 }
 
+/** PDF 원본에서 오는 앞쪽 페이지 수. 사진 폴더는 0이다. */
+export function documentPdfPageCount(record: Pick<DocumentRecord, 'kind' | 'pageCount' | 'pdfPageCount'>) {
+  return record.kind === 'photos' ? 0 : record.pdfPageCount ?? record.pageCount
+}
+
+/** 사진 폴더 또는 PDF 문서의 끝에 사진 페이지를 덧붙인다. PDF 문서는 처음 덧붙일 때 원본 페이지 수를 기록한다. */
 export async function appendPhotoPages(id: string, photos: NewPhotoPage[]) {
   if (!photos.length) return
   await access(async (db) => {
     const tx = db.transaction(['documents', 'photoPages', 'homeProjects'], 'readwrite')
     const record = await tx.objectStore('documents').get(id)
-    if (!record || record.kind !== 'photos') throw new Error('사진 폴더를 찾을 수 없습니다.')
+    if (!record) throw new Error('문서를 찾을 수 없습니다.')
+    if (record.kind !== 'photos') record.pdfPageCount = documentPdfPageCount(record)
     const start = record.pageCount
     for (const [index, photo] of photos.entries()) {
       const { thumbnail: _thumbnail, ...photoPage } = photo
@@ -575,10 +582,10 @@ export async function appendPhotoPages(id: string, photos: NewPhotoPage[]) {
     await tx.done
   }, () => {
     const record = temporary.documents.get(id)
-    if (!record || record.kind !== 'photos') throw new Error('사진 폴더를 찾을 수 없습니다.')
+    if (!record) throw new Error('문서를 찾을 수 없습니다.')
     const start = record.pageCount
     photos.forEach(({ thumbnail: _thumbnail, ...photo }, index) => temporary.photoPages.set(pageKey(id, start + index + 1), { ...photo, documentId: id, pageNumber: start + index + 1 }))
-    temporary.documents.set(id, { ...record, pageCount: start + photos.length, size: record.size + photos.reduce((total, photo) => total + photo.blob.size, 0) })
+    temporary.documents.set(id, { ...record, ...(record.kind === 'photos' ? {} : { pdfPageCount: documentPdfPageCount(record) }), pageCount: start + photos.length, size: record.size + photos.reduce((total, photo) => total + photo.blob.size, 0) })
     const project = temporary.homeProjects.get('document:' + id)
     if (project) temporary.homeProjects.set(project.key, { ...project, pageCount: start + photos.length })
   })
@@ -623,7 +630,7 @@ export async function listCharts(sort: SortMode = 'recent', query = '') {
   const charts = await access((db) => db.getAll('charts'), () => [...temporary.charts.values()])
   const needle = query.trim().toLocaleLowerCase()
   const filtered = needle
-    ? charts.filter((item) => (item.title + ' ' + (item.craft === 'knitting' ? 'knitting colors 대바늘' : 'crochet free form 코바늘')).toLocaleLowerCase().includes(needle))
+    ? charts.filter((item) => (item.title + ' ' + ({ knitting: 'knitting colors 대바늘', crochet: 'crochet free form 코바늘', crossStitch: 'cross stitch 십자수', diamondPainting: 'diamond painting 보석십자수', fuseBeads: 'fuse beads 비즈', macramePixel: 'pixel macrame 마크라메', latchHook: 'latch hook 래치훅', quilt: 'quilt 퀼트', other: 'grid chart 모눈 도안' }[item.craft])).toLocaleLowerCase().includes(needle))
     : charts
   return filtered.sort((a, b) => {
     if (sort === 'name') return a.title.localeCompare(b.title, 'ko')
@@ -666,6 +673,13 @@ export async function duplicateChart(id: string) {
     lastOpenedAt: null,
     palette: [...chart.palette],
     cells: [...chart.cells],
+    grid: chart.grid ? { ...chart.grid, highlightLines: chart.grid.highlightLines.map((line) => ({ ...line })) } : undefined,
+    paletteSymbols: chart.paletteSymbols ? [...chart.paletteSymbols] : undefined,
+    paletteNames: chart.paletteNames ? [...chart.paletteNames] : undefined,
+    cellPaletteIndexes: chart.cellPaletteIndexes ? [...chart.cellPaletteIndexes] : undefined,
+    halfStitches: chart.halfStitches?.map((stitch) => ({ ...stitch })),
+    quarterStitches: chart.quarterStitches?.map((stitch) => ({ ...stitch })),
+    customLines: chart.customLines?.map((line) => ({ ...line })),
     layers: chart.layers.map((layer) => ({ ...layer, id: layerIds.get(layer.id)! })),
     objects: chart.objects.map((item) => ({ ...item, id: crypto.randomUUID(), layerId: layerIds.get(item.layerId) ?? item.layerId })),
   }
@@ -800,8 +814,14 @@ export async function duplicateDocument(id: string) {
     const sourcePhotos = await getPhotoPages(id)
     copy = await createPhotoFolder('복사본 - ' + original.fileName, sourcePhotos.map(({ blob, width, height, addedAt, sourceName }) => ({ blob, width, height, addedAt, sourceName })), original.cover)
   } else {
+    const pdfPages = documentPdfPageCount(original)
+    const { pdfPageCount: _pdfPageCount, ...originalPdf } = original
+    // 덧붙인 사진 페이지는 PDF 복사 뒤 같은 순서로 다시 덧붙인다(크기·쪽수는 그때 더해진다).
+    const extras = (await getPhotoPages(id)).filter((photo) => photo.pageNumber > pdfPages && photo.pageNumber <= original.pageCount).sort((a, b) => a.pageNumber - b.pageNumber)
     copy = {
-      ...original,
+      ...originalPdf,
+      pageCount: pdfPages,
+      size: Math.max(0, original.size - extras.reduce((total, photo) => total + photo.blob.size, 0)),
       id: crypto.randomUUID(),
       fileName: '복사본 - ' + original.fileName,
       createdAt: Date.now(),
@@ -815,6 +835,10 @@ export async function duplicateDocument(id: string) {
       workTimeNotes: {},
     }
     await addDocument(copy)
+    if (extras.length) {
+      await appendPhotoPages(copy.id, extras.map(({ blob, width, height, addedAt, sourceName }) => ({ blob, width, height, addedAt, sourceName })))
+      copy = (await getDocument(copy.id)) ?? copy
+    }
   }
   const reports = await getKnittingReports(id)
   for (const report of reports) {

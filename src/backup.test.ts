@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { createWorkspaceBackup, readWorkspaceBackup } from './backup'
 import { createCounter, isLegacyCounterSnapshots } from './smartCounter'
-import { addDocument, addDocumentWorkSessions, addDocumentWorkTime, createPhotoFolder, deleteChart, deleteDocument, duplicateDocument, getChart, getHomeProject, getKnittingReport, getKnittingReports, getPageWork, getPages, getPhotoPages, getPreference, getViewer, importWorkspaceData, listCharts, listDocuments, saveChart, saveDocumentWorkTimeNote, saveHomeProject, saveKnittingReport, savePageWork, savePreference, saveViewer, setPageFlag } from './storage'
+import { addDocument, addDocumentWorkSessions, appendPhotoPages, addDocumentWorkTime, createPhotoFolder, deleteChart, deleteDocument, duplicateDocument, getChart, getHomeProject, getKnittingReport, getKnittingReports, getPageWork, getPages, getPhotoPages, getPreference, getViewer, importWorkspaceData, listCharts, listDocuments, saveChart, saveDocumentWorkTimeNote, saveHomeProject, saveKnittingReport, savePageWork, savePreference, saveViewer, setPageFlag } from './storage'
 import { createKnittingChart, makeRasterPdf } from './charts'
 import type { DocumentRecord, KnittingReport } from './types'
 import { localWorkDateKey } from './workTime'
@@ -131,7 +131,7 @@ describe('portable workspace backup', () => {
     await deleteDocument(id)
   })
 
-  it('round-trips photo folders and image pages in the v16 backup', async () => {
+  it('round-trips photo folders and image pages in the v18 backup', async () => {
     const folder = await createPhotoFolder('종이 도안', [
       { blob: new Blob(['first-page'], { type: 'image/jpeg' }), width: 1200, height: 1600, addedAt: 1, sourceName: '01.jpg' },
       { blob: new Blob(['second-page'], { type: 'image/jpeg' }), width: 1600, height: 1200, addedAt: 2, sourceName: '02.jpg' },
@@ -140,7 +140,7 @@ describe('portable workspace backup', () => {
     const backup = await createWorkspaceBackup()
     const entries = unzipSync(new Uint8Array(await backup.arrayBuffer()))
     const manifest = JSON.parse(strFromU8(entries['manifest.json'])) as { version: number; documents: Record<string, unknown>[]; photoPages: Record<string, unknown>[] }
-    expect(manifest.version).toBe(16)
+    expect(manifest.version).toBe(18)
     expect(manifest.documents.find((item) => item.id === folder.id)).toMatchObject({ kind: 'photos', pdfPath: null, pageCount: 2 })
     expect(manifest.photoPages).toHaveLength(2)
 
@@ -157,6 +157,37 @@ describe('portable workspace backup', () => {
     expect((await getPhotoPages(imported.id))[1].sourceName).toBe('02.jpg')
     await deleteDocument(folder.id)
     await deleteDocument(imported.id)
+  })
+
+  it('round-trips image pages appended to a PDF in the v18 backup and rejects broken page layouts', async () => {
+    const id = crypto.randomUUID()
+    const pdf = new Blob(['%PDF-1.7 mixed'], { type: 'application/pdf' })
+    await addDocument({ id, fileName: 'mixed.pdf', size: pdf.size, pageCount: 2, createdAt: Date.now(), lastOpenedAt: null, tags: [], pdf, cover: null })
+    await appendPhotoPages(id, [{ blob: new Blob(['added-page'], { type: 'image/jpeg' }), width: 800, height: 600, addedAt: 3, sourceName: 'added.jpg' }])
+    const backup = await createWorkspaceBackup()
+    const files = unzipSync(new Uint8Array(await backup.arrayBuffer()))
+    const manifest = JSON.parse(strFromU8(files['manifest.json'])) as { version: number; documents: Record<string, unknown>[]; photoPages: Record<string, unknown>[] }
+    expect(manifest.documents.find((item) => item.id === id)).toMatchObject({ pageCount: 3, pdfPageCount: 2, size: pdf.size + 10 })
+    expect(manifest.photoPages.filter((item) => item.documentId === id).map((item) => item.pageNumber)).toEqual([3])
+
+    const restored = await readWorkspaceBackup(new File([backup], 'mixed.doanbogo'))
+    expect(restored.documents.find((item) => item.id === id)).toMatchObject({ kind: 'pdf', pageCount: 3, pdfPageCount: 2 })
+    expect(await restored.documents.find((item) => item.id === id)?.pdf?.text()).toBe('%PDF-1.7 mixed')
+    expect(await restored.photoPages?.find((item) => item.documentId === id)?.blob.text()).toBe('added-page')
+
+    const broken = async (change: (entry: Record<string, unknown>) => void, version = 18) => {
+      const copy = JSON.parse(JSON.stringify(manifest)) as typeof manifest
+      copy.version = version
+      change(copy.documents.find((item) => item.id === id)!)
+      return readWorkspaceBackup(new File([zipSync({ ...files, 'manifest.json': strToU8(JSON.stringify(copy)) }, { level: 0 })], 'broken.doanbogo'))
+    }
+    await expect(broken((entry) => { entry.pdfPageCount = 3 })).rejects.toThrow()
+    await expect(broken((entry) => { entry.pdfPageCount = 1 })).rejects.toThrow()
+    await expect(broken((entry) => { delete entry.pdfPageCount })).rejects.toThrow()
+    // v17 이하에는 덧붙인 페이지가 없었으므로 PDF 문서의 사진 페이지를 받지 않는다.
+    await expect(broken(() => {}, 17)).rejects.toThrow()
+
+    await deleteDocument(id)
   })
 
   it('round-trips named thumbnail groups in the optional v14 viewer field', async () => {
@@ -196,6 +227,37 @@ describe('portable workspace backup', () => {
       { type: 'group', groupId: 'body' },
       { type: 'page', pageNumber: 4 },
     ])
+
+    await deleteDocument(id)
+  })
+
+  it('round-trips the v17 pattern guide, rejects broken guides, and drops it from older manifests', async () => {
+    const id = crypto.randomUUID()
+    const pdf = new Blob(['%PDF-1.7 pattern guide'], { type: 'application/pdf' })
+    await addDocument({ id, fileName: 'guide.pdf', size: pdf.size, pageCount: 2, createdAt: Date.now(), lastOpenedAt: null, tags: [], pdf, cover: null })
+    const viewer = await getViewer(id, 2)
+    const counterId = viewer.counterMainId ?? viewer.counters?.[0]?.id ?? 'main'
+    const patternGuide = {
+      version: 1 as const, counterId, activePartId: 'front', size: 'M', sizes: ['S', 'M'], updatedAt: 5,
+      parts: [{ id: 'front', title: '앞판', unit: 'row' as const, start: 1, end: 4, lastRow: 3, steps: [
+        { id: 's1', from: 1, to: 4, side: 'rs' as const, text: '겉뜨기', source: { pageNumber: 2, y: 0.4, height: 0.02 } },
+      ] }],
+    }
+    await saveViewer({ ...viewer, patternGuide })
+    expect((await getViewer(id, 2)).patternGuide).toEqual(patternGuide)
+
+    const backup = await createWorkspaceBackup()
+    const restored = await readWorkspaceBackup(new File([backup], 'guide.doanbogo'))
+    expect(restored.viewers.find((item) => item.documentId === id)?.patternGuide).toEqual(patternGuide)
+
+    const entries = unzipSync(new Uint8Array(await backup.arrayBuffer()))
+    const manifest = JSON.parse(strFromU8(entries['manifest.json']))
+    const backupViewer = manifest.viewers.find((entry: { documentId: string }) => entry.documentId === id)
+    backupViewer.patternGuide = { ...patternGuide, parts: [{ id: 'front' }] }
+    await expect(readWorkspaceBackup(new File([zipSync({ ...entries, 'manifest.json': strToU8(JSON.stringify(manifest)) })], 'broken.doanbogo'))).rejects.toThrow()
+    manifest.version = 16
+    const legacy = await readWorkspaceBackup(new File([zipSync({ ...entries, 'manifest.json': strToU8(JSON.stringify(manifest)) })], 'legacy.doanbogo'))
+    expect(legacy.viewers.find((item) => item.documentId === id)).not.toHaveProperty('patternGuide')
 
     await deleteDocument(id)
   })
@@ -432,6 +494,13 @@ describe('portable workspace backup', () => {
     const chart = createKnittingChart(2, 3, 'in', 18, 24)
     chart.title = '작은 색상 차트'
     chart.cells[0] = '#e34b4b'
+    chart.cellPaletteIndexes = [0, null, null, null, null, null]
+    chart.paletteSymbols = ['knit', 'purl', null, null, null, null, null, null]
+    chart.paletteNames = ['DMC 310', null, null, null, null, null, null, null]
+    chart.backgroundImage = 'data:image/png;base64,aGVsbG8='
+    chart.halfStitches = [{ row: 0, col: 1, left: true, top: false, color: '#e34b4b' }]
+    chart.quarterStitches = [{ row: 1, col: 1, left: false, top: true, color: '#f3b21a' }]
+    chart.customLines = [{ id: 'back-1', x1: 0, y1: 0, x2: 2, y2: 3, color: '#e34b4b', thickness: 2 }]
     await saveChart(chart)
     const report: KnittingReport = {
       id: crypto.randomUUID(), documentId: original.id, title: '겨울 스웨터', createdAt: Date.now(), updatedAt: Date.now(), status: 'complete', completedAt: Date.now(),
@@ -446,7 +515,7 @@ describe('portable workspace backup', () => {
     const backup = await createWorkspaceBackup()
     const archiveEntries = unzipSync(new Uint8Array(await backup.arrayBuffer()))
     const manifest = JSON.parse(strFromU8(archiveEntries['manifest.json']))
-    expect(manifest.version).toBe(16)
+    expect(manifest.version).toBe(18)
     const backupViewer = manifest.viewers.find((entry: { documentId: string }) => entry.documentId === original.id)
     expect(backupViewer).not.toHaveProperty('counterTimeLaps')
     expect(backupViewer.counterHistory[0]).not.toHaveProperty('timeLapId')
@@ -520,7 +589,7 @@ describe('portable workspace backup', () => {
     expect(restored.preferences).toContainEqual({ key: 'language', value: 'ja' })
     expect(restored.preferences).toContainEqual({ key: 'counterTimerLinkMode', value: 'ask-once' })
     expect(restored.preferences).toContainEqual({ key: 'counterTimerAskOnceChoice', value: 'start' })
-    expect(restored.charts).toEqual([expect.objectContaining({ id: chart.id, title: chart.title, cells: ['#e34b4b', null, null, null, null, null] })])
+    expect(restored.charts).toEqual([expect.objectContaining({ id: chart.id, title: chart.title, cells: ['#e34b4b', null, null, null, null, null], cellPaletteIndexes: [0, null, null, null, null, null], paletteSymbols: chart.paletteSymbols, paletteNames: chart.paletteNames, backgroundImage: chart.backgroundImage, halfStitches: chart.halfStitches, quarterStitches: chart.quarterStitches, customLines: chart.customLines })])
     expect(restored.homeProjects).toContainEqual(expect.objectContaining({ key: 'document:' + original.id, status: 'paused', archivedAt }))
     expect(restored.knittingReports.filter((item) => item.documentId === original.id)).toEqual([savedReport])
 

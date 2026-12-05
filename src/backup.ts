@@ -1,10 +1,11 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import type { AnnotationRecord, ChartDocument, ColorworkGrid, CounterHistoryEntry, DocumentRecord, DocumentWorkTimeDay, DocumentWorkTimeSession, HomeProject, KnittingReport, PageRecord, PageWorkRecord, PhotoPageRecord, PreferenceRecord, RegionHighlight, ReportTimelinePhoto, ViewerSnapshot } from './types'
-import { normalizePageWork, readWorkspaceData, type WorkspaceData } from './storage'
+import { documentPdfPageCount, normalizePageWork, readWorkspaceData, type WorkspaceData } from './storage'
 import { normalizeVisiblePageRecord } from './pageManagement'
 import { createDefaultCounters, isCurrentCounterSnapshots, isLegacyCounterSnapshots, normalizeCounterSnapshots, MAX_COUNTER_HISTORY } from './smartCounter'
 import { isWorkDateKey, localWorkDateKey, normalizeWorkTimeDays } from './workTime'
 import { normalizeViewerCounterState } from './viewerCounterState'
+import { isPatternGuide, isPatternPartHistory } from './patternGuide'
 
 interface BackupDocument extends Omit<DocumentRecord, 'pdf' | 'cover'> {
   pdfPath: string | null
@@ -19,7 +20,7 @@ type BackupHomeProject = Omit<HomeProject, 'cover'>
 
 interface BackupManifest {
   format: 'doanbogo'
-  version: 16
+  version: 18
   exportedAt: number
   documents: BackupDocument[]
   pages: PageRecord[]
@@ -181,6 +182,7 @@ function isCounterHistory(value: unknown) {
     typeof entry.label === 'string' && entry.label.length <= 200 && Number.isFinite(entry.savedAt) && Number.isSafeInteger(entry.actualRow) && Number(entry.actualRow) >= 0 &&
     (entry.counterOnly === undefined || typeof entry.counterOnly === 'boolean') &&
     (entry.baseCounterId === undefined || typeof entry.baseCounterId === 'string' && entry.baseCounterId.length <= 100) &&
+    (entry.patternPart === undefined || isPatternPartHistory(entry.patternPart)) &&
     isCurrentCounterSnapshots(entry.counters) && Array.isArray(entry.guides) && entry.guides.length <= 1000 && entry.guides.every((item) => isObject(item) && Number.isSafeInteger(item.pageNumber) &&
       Number(item.pageNumber) >= 1 && isGuideArray(item.horizontalGuides) && isGuideArray(item.verticalGuides)))
 }
@@ -292,7 +294,7 @@ function normalizeKnittingReport(value: KnittingReport): KnittingReport {
 
 function isChart(entry: unknown): entry is ChartDocument {
   if (!isObject(entry) || typeof entry.id !== 'string' || !entry.id || typeof entry.title !== 'string' || !entry.title ||
-    (entry.craft !== 'knitting' && entry.craft !== 'crochet') || !Number.isFinite(entry.createdAt) || !Number.isFinite(entry.updatedAt) ||
+    !['knitting', 'crochet', 'crossStitch', 'diamondPainting', 'fuseBeads', 'macramePixel', 'latchHook', 'quilt', 'other'].includes(String(entry.craft)) || !Number.isFinite(entry.createdAt) || !Number.isFinite(entry.updatedAt) ||
     !(entry.lastOpenedAt === null || (typeof entry.lastOpenedAt === 'number' && Number.isFinite(entry.lastOpenedAt))) ||
     (entry.unit !== 'in' && entry.unit !== 'cm') || !Number.isSafeInteger(entry.width) || (entry.width as number) < 1 || (entry.width as number) > 200 ||
     !Number.isSafeInteger(entry.height) || (entry.height as number) < 1 || (entry.height as number) > 200 ||
@@ -308,9 +310,26 @@ function isChart(entry: unknown): entry is ChartDocument {
     Number.isFinite(object.x) && Number.isFinite(object.y) && Number.isFinite(object.scale) && (object.scale as number) >= 0.25 && (object.scale as number) <= 4 &&
     Number.isFinite(object.rotation) && typeof object.color === 'string' && /^#[\da-f]{6}$/i.test(object.color) &&
     typeof object.layerId === 'string' && layerIds.has(object.layerId))) return false
-  if (entry.craft === 'knitting') return entry.cells.length === (entry.width as number) * (entry.height as number) &&
-    entry.cells.every((cell) => cell === null || (typeof cell === 'string' && /^#[\da-f]{6}$/i.test(cell))) && entry.objects.length === 0
-  return entry.cells.length === 0 && entry.layers.length > 0
+  if (entry.craft === 'crochet') return entry.cells.length === 0 && entry.layers.length > 0
+  if (entry.cells.length !== (entry.width as number) * (entry.height as number) ||
+    !entry.cells.every((cell) => cell === null || (typeof cell === 'string' && /^#[\da-f]{6}$/i.test(cell))) || entry.objects.length > 0) return false
+  if (entry.grid !== undefined) {
+    const grid = entry.grid
+    if (!isObject(grid) || grid.version !== 1 || !Number.isFinite(grid.cellWidth) || (grid.cellWidth as number) < 4 || (grid.cellWidth as number) > 80 ||
+      !Number.isFinite(grid.cellHeight) || (grid.cellHeight as number) < 4 || (grid.cellHeight as number) > 80 ||
+      !['leftToRight', 'rightToLeft'].includes(String(grid.horizontal)) || !['topToBottom', 'bottomToTop'].includes(String(grid.vertical)) ||
+      typeof grid.showRuler !== 'boolean' || !Number.isInteger(grid.interval) || (grid.interval as number) < 1 || (grid.interval as number) > 100 ||
+      !Array.isArray(grid.highlightLines) || grid.highlightLines.length > 2 || !grid.highlightLines.every((line) => isObject(line) && Number.isInteger(line.interval) && (line.interval as number) >= 0 && (line.interval as number) <= 100 && typeof line.color === 'string' && /^#[\da-f]{6}$/i.test(line.color) && Number.isInteger(line.thickness) && (line.thickness as number) >= 1 && (line.thickness as number) <= 4)) return false
+  }
+  if (entry.paletteSymbols !== undefined && (!Array.isArray(entry.paletteSymbols) || entry.paletteSymbols.length !== entry.palette.length || !entry.paletteSymbols.every((symbol) => symbol === null || typeof symbol === 'string' && symbol.length <= 50))) return false
+  if (entry.paletteNames !== undefined && (!Array.isArray(entry.paletteNames) || entry.paletteNames.length !== entry.palette.length || !entry.paletteNames.every((name) => name === null || typeof name === 'string' && name.length <= 120))) return false
+  if (entry.cellPaletteIndexes !== undefined && (!Array.isArray(entry.cellPaletteIndexes) || entry.cellPaletteIndexes.length !== entry.cells.length || !entry.cellPaletteIndexes.every((index) => index === null || Number.isInteger(index) && (index as number) >= 0 && (index as number) < (entry.palette as unknown[]).length))) return false
+  if (entry.backgroundImage !== undefined && entry.backgroundImage !== null && !(typeof entry.backgroundImage === 'string' && entry.backgroundImage.startsWith('data:image/') && entry.backgroundImage.length <= 8 * 1024 * 1024)) return false
+  const isGridStitch = (stitch: unknown) => isObject(stitch) && Number.isInteger(stitch.row) && (stitch.row as number) >= 0 && (stitch.row as number) < (entry.height as number) && Number.isInteger(stitch.col) && (stitch.col as number) >= 0 && (stitch.col as number) < (entry.width as number) && typeof stitch.left === 'boolean' && typeof stitch.top === 'boolean' && typeof stitch.color === 'string' && /^#[\da-f]{6}$/i.test(stitch.color) && (stitch.paletteIndex === undefined || Number.isInteger(stitch.paletteIndex) && (stitch.paletteIndex as number) >= 0 && (stitch.paletteIndex as number) < (entry.palette as unknown[]).length)
+  if (entry.halfStitches !== undefined && (!Array.isArray(entry.halfStitches) || entry.halfStitches.length > (entry.width as number) * (entry.height as number) * 4 || !entry.halfStitches.every(isGridStitch))) return false
+  if (entry.quarterStitches !== undefined && (!Array.isArray(entry.quarterStitches) || entry.quarterStitches.length > (entry.width as number) * (entry.height as number) * 4 || !entry.quarterStitches.every(isGridStitch))) return false
+  if (entry.customLines !== undefined && (!Array.isArray(entry.customLines) || entry.customLines.length > 20000 || !entry.customLines.every((line) => isObject(line) && typeof line.id === 'string' && [line.x1, line.y1, line.x2, line.y2].every((point) => typeof point === 'number' && Number.isFinite(point)) && (line.x1 as number) >= 0 && (line.x1 as number) <= (entry.width as number) && (line.x2 as number) >= 0 && (line.x2 as number) <= (entry.width as number) && (line.y1 as number) >= 0 && (line.y1 as number) <= (entry.height as number) && (line.y2 as number) >= 0 && (line.y2 as number) <= (entry.height as number) && typeof line.color === 'string' && /^#[\da-f]{6}$/i.test(line.color) && Number.isFinite(line.thickness) && (line.thickness as number) >= .5 && (line.thickness as number) <= 20 && (line.paletteIndex === undefined || Number.isInteger(line.paletteIndex) && (line.paletteIndex as number) >= 0 && (line.paletteIndex as number) < (entry.palette as unknown[]).length)))) return false
+  return true
 }
 
 export async function createWorkspaceBackup() {
@@ -322,14 +341,16 @@ export async function createWorkspaceBackup() {
   for (const [index, document] of data.documents.entries()) {
     const number = String(index).padStart(6, '0')
     const photoFolder = document.kind === 'photos'
+    const pdfPageCount = documentPdfPageCount(document)
     const pdfPath = photoFolder ? null : 'documents/' + number + '.pdf'
     const coverPath = document.cover ? 'covers/' + number + '.jpg' : null
     if (pdfPath && document.pdf) files[pdfPath] = new Uint8Array(await document.pdf.arrayBuffer())
     if (document.cover && coverPath) files[coverPath] = new Uint8Array(await document.cover.arrayBuffer())
     const { pdf: _pdf, cover: _cover, ...metadata } = document
     documents.push({ ...metadata, pdfPath, coverPath })
-    if (photoFolder) {
-      for (const photo of (data.photoPages ?? []).filter((item) => item.documentId === document.id).sort((a, b) => a.pageNumber - b.pageNumber)) {
+    // 사진 폴더의 모든 페이지와 PDF 문서 뒤에 덧붙인 사진 페이지를 함께 담는다.
+    if (photoFolder || pdfPageCount < document.pageCount) {
+      for (const photo of (data.photoPages ?? []).filter((item) => item.documentId === document.id && item.pageNumber > pdfPageCount && item.pageNumber <= document.pageCount).sort((a, b) => a.pageNumber - b.pageNumber)) {
         const path = 'photos/' + number + '/' + String(photo.pageNumber).padStart(6, '0') + '.jpg'
         files[path] = new Uint8Array(await photo.blob.arrayBuffer())
         const { blob: _blob, ...photoMetadata } = photo
@@ -340,7 +361,7 @@ export async function createWorkspaceBackup() {
 
   const manifest: BackupManifest = {
     format: 'doanbogo',
-    version: 16,
+    version: 18,
     exportedAt: Date.now(),
     documents,
     pages: data.pages.map(normalizeVisiblePageRecord),
@@ -373,7 +394,7 @@ export async function readWorkspaceBackup(file: File): Promise<WorkspaceData> {
   } catch {
     throw new Error('작업 파일의 안내 정보가 손상됐습니다.')
   }
-  if (!isObject(manifest) || manifest.format !== 'doanbogo' || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].includes(manifest.version as number) ||
+  if (!isObject(manifest) || manifest.format !== 'doanbogo' || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18].includes(manifest.version as number) ||
     !Array.isArray(manifest.documents) || !Array.isArray(manifest.pages) ||
     !Array.isArray(manifest.viewers) || !Array.isArray(manifest.preferences) ||
     ((manifest.version as number) >= 2 && !Array.isArray(manifest.pageWork)) ||
@@ -388,6 +409,11 @@ export async function readWorkspaceBackup(file: File): Promise<WorkspaceData> {
     if (!isObject(entry)) throw new Error('작업 파일에 올바르지 않은 도안 정보가 있습니다.')
     const { id, fileName, size, pageCount, createdAt, lastOpenedAt, tags, pdfPath, coverPath, totalWorkTimeMs, todayWorkDate, todayWorkTimeMs, workTimeDays, workTimeSessions, workTimeNotes } = entry
     const photoFolder = (manifest.version as number) >= 13 && entry.kind === 'photos'
+    // v18부터 PDF 문서 뒤에 사진 페이지를 덧붙일 수 있다. 앞쪽 PDF 페이지 수는 전체보다 작아야 한다.
+    const pdfPageCount = (manifest.version as number) >= 18 && !photoFolder ? entry.pdfPageCount : undefined
+    if (pdfPageCount !== undefined && (!Number.isSafeInteger(pdfPageCount) || (pdfPageCount as number) < 1 || !Number.isSafeInteger(pageCount) || (pdfPageCount as number) >= (pageCount as number))) {
+      throw new Error('작업 파일에 올바르지 않은 도안 정보가 있습니다.')
+    }
     if (typeof id !== 'string' || !id || ids.has(id) || typeof fileName !== 'string' || !fileName ||
       !Number.isSafeInteger(size) || (size as number) < 0 || !Number.isSafeInteger(pageCount) || (pageCount as number) < 1 ||
       typeof createdAt !== 'number' || !Number.isFinite(createdAt) ||
@@ -413,7 +439,7 @@ export async function readWorkspaceBackup(file: File): Promise<WorkspaceData> {
     } else {
       if (pdfPath !== expectedPdfPath || !Object.hasOwn(files, expectedPdfPath)) throw new Error('작업 파일에서 PDF 자료를 찾을 수 없습니다.')
       const pdf = files[expectedPdfPath]
-      if (pdf.byteLength !== size) throw new Error('작업 파일의 PDF 크기가 안내 정보와 다릅니다.')
+      if (pdfPageCount === undefined ? pdf.byteLength !== size : pdf.byteLength > (size as number)) throw new Error('작업 파일의 PDF 크기가 안내 정보와 다릅니다.')
       pdfBlob = new Blob([archiveBytes(pdf)], { type: 'application/pdf' })
     }
 
@@ -429,6 +455,7 @@ export async function readWorkspaceBackup(file: File): Promise<WorkspaceData> {
       fileName,
       size: size as number,
       pageCount: pageCount as number,
+      ...(pdfPageCount !== undefined ? { pdfPageCount: pdfPageCount as number } : {}),
       createdAt,
       lastOpenedAt,
       tags,
@@ -460,7 +487,8 @@ export async function readWorkspaceBackup(file: File): Promise<WorkspaceData> {
       const photoFolder = documents[documentIndex]
       const expectedPath = 'photos/' + String(documentIndex).padStart(6, '0') + '/' + String(entry.pageNumber).padStart(6, '0') + '.jpg'
       const key = entry.documentId + '\u0000' + entry.pageNumber
-      if (photoFolder.kind !== 'photos' || (entry.pageNumber as number) > photoFolder.pageCount || photoKeys.has(key) || entry.path !== expectedPath || !Object.hasOwn(files, expectedPath)) {
+      const firstPhotoPage = photoFolder.kind === 'photos' ? 1 : photoFolder.pdfPageCount === undefined ? 1 : photoFolder.pdfPageCount + 1
+      if ((entry.pageNumber as number) < firstPhotoPage || (entry.pageNumber as number) > photoFolder.pageCount || photoKeys.has(key) || entry.path !== expectedPath || !Object.hasOwn(files, expectedPath)) {
         throw new Error('작업 파일에서 사진 페이지를 찾을 수 없습니다.')
       }
       const bytes = files[expectedPath]
@@ -482,7 +510,14 @@ export async function readWorkspaceBackup(file: File): Promise<WorkspaceData> {
         throw new Error('작업 파일의 사진 수 또는 용량이 안내 정보와 다릅니다.')
       }
     }
-    if (documents.some((document) => document.kind !== 'photos' && photoPages.some((photo) => photo.documentId === document.id))) {
+    for (const mixed of documents.filter((document) => document.kind !== 'photos' && document.pdfPageCount !== undefined)) {
+      const pdfPages = mixed.pdfPageCount!
+      const pages = photoPages.filter((photo) => photo.documentId === mixed.id).sort((a, b) => a.pageNumber - b.pageNumber)
+      if (pages.length !== mixed.pageCount - pdfPages || pages.some((photo, index) => photo.pageNumber !== pdfPages + index + 1) || pages.reduce((sum, photo) => sum + photo.blob.size, 0) + (mixed.pdf?.size ?? 0) !== mixed.size) {
+        throw new Error('작업 파일의 사진 수 또는 용량이 안내 정보와 다릅니다.')
+      }
+    }
+    if (documents.some((document) => document.kind !== 'photos' && document.pdfPageCount === undefined && photoPages.some((photo) => photo.documentId === document.id))) {
       throw new Error('PDF 도안에 사진 페이지가 연결되어 있습니다.')
     }
   }
@@ -514,6 +549,7 @@ export async function readWorkspaceBackup(file: File): Promise<WorkspaceData> {
       ((manifest.version as number) >= 10 && (!isCurrentCounterSnapshots(entry.counters) || entry.counterHistory !== undefined && !isCounterHistory(entry.counterHistory))) ||
       ((manifest.version as number) >= 10 && (entry.counterSoundEnabled !== undefined && typeof entry.counterSoundEnabled !== 'boolean' || entry.counterPreviewEnabled !== undefined && typeof entry.counterPreviewEnabled !== 'boolean' || entry.counterPanelCollapsed !== undefined && typeof entry.counterPanelCollapsed !== 'boolean' || entry.counterGuideAutoPanId !== undefined && entry.counterGuideAutoPanId !== null && typeof entry.counterGuideAutoPanId !== 'string' || entry.collapsedCounterKinds !== undefined && (!isObject(entry.collapsedCounterKinds) || Object.values(entry.collapsedCounterKinds).some((value) => typeof value !== 'boolean')))) ||
       ((manifest.version as number) >= 12 && (entry.counterMainId !== undefined && typeof entry.counterMainId !== 'string' || entry.counterVibrationEnabled !== undefined && typeof entry.counterVibrationEnabled !== 'boolean' || entry.counterAlertAcknowledged !== undefined && typeof entry.counterAlertAcknowledged !== 'string' || typeof entry.counterAlertAcknowledged === 'string' && entry.counterAlertAcknowledged.length > 500)) ||
+      ((manifest.version as number) >= 17 && entry.patternGuide !== undefined && !isPatternGuide(entry.patternGuide)) ||
       (entry.thumbnailGroups !== undefined && !isThumbnailGroups(entry.thumbnailGroups, pageCounts.get(entry.documentId)!)) ||
       (entry.thumbnailRailOrder !== undefined && !isThumbnailRailOrder(entry.thumbnailRailOrder, pageCounts.get(entry.documentId)!, entry.thumbnailGroups ?? [])) ||
       !Number.isFinite(entry.wideRatio) || !Number.isFinite(entry.tallRatio) || !Number.isFinite(entry.updatedAt) ||
@@ -523,6 +559,7 @@ export async function readWorkspaceBackup(file: File): Promise<WorkspaceData> {
     }
     const viewer = { ...entry }
     delete viewer.techniqueSlots
+    if ((manifest.version as number) < 17) delete viewer.patternGuide
     if ((manifest.version as number) < 9) viewer.counters = createDefaultCounters()
     else if ((manifest.version as number) < 10) viewer.counters = normalizeCounterSnapshots(viewer.counters)
     const counterHistory = Array.isArray(viewer.counterHistory) ? viewer.counterHistory.slice(-MAX_COUNTER_HISTORY) as CounterHistoryEntry[] : []

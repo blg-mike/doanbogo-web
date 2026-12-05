@@ -3,7 +3,7 @@ import { trackAnalytics } from './analytics'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent as ReactDragEvent, type FormEvent as ReactFormEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type UIEvent as ReactUIEvent } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Bell, Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleHelp, Columns2, Eraser, Eye, EyeClosed, EyeOff, Files, Grid3X3, Highlighter, LassoSelect, Maximize2, Minus, Minimize2, MoreHorizontal, MousePointer2, Pencil, Plus, Redo2, RefreshCw, ScanLine, Settings2, Square, Type, Undo2, X } from 'lucide-react'
+import { ArrowLeft, Bell, Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleHelp, Columns2, Eraser, Eye, EyeClosed, EyeOff, Files, Grid3X3, Highlighter, LassoSelect, Maximize2, Minus, Minimize2, MoreHorizontal, MousePointer2, Pencil, Plus, Redo2, RefreshCw, ScanLine, Settings2, Square, Type, Undo2, X, ZoomIn } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import BrandLoading from './BrandLoading'
 import { AnimatedNumber } from './AnimatedNumber'
@@ -14,14 +14,16 @@ import viewerAdBannerImage from '../assets/viewer/ad-banner.webp'
 import { cancelThumbnailRenders, PdfPage, PdfThumbnail, setThumbnailRenderingPaused, waitForThumbnailQueueIdle } from './PdfPage'
 import { getDocument, getPageRecognition, getPageWork, getPageWorks, getPages, getPreference, getViewer, markOpened, renameDocument, savePageWork, savePreference, saveViewer, saveViewerAndPageWorks, setPageFlag } from './storage'
 import { pdfPageRenderQueue } from './pdfPageRenderQueue'
-import { openPdf, pdfErrorMessage } from './pdf'
-import { openPhotoDocument } from './photoDocument'
+import { pdfErrorMessage } from './pdf'
+import { openDocumentPages, type DocumentPagesRecord } from './photoDocument'
+import ViewerPageAdd from './ViewerPageAdd'
 import KnittingReport from './KnittingReport'
-import type { AnnotationSettings, AnnotationStyle, AnnotationTool, ColorworkCreateRequest, ColorworkSettings, CounterHistoryEntry, CounterSnapshot, CounterTimerLinkMode, DocumentRecord, DocumentWorkTimeDay, PageRecognitionRecord, PageRecord, PageRotation, PageWorkRecord, PaneId, PaneSnapshot, ProgressGuide, ProgressSettings, ThumbnailGroup, ThumbnailRailOrderItem, ViewerSnapshot } from './types'
+import type { AnnotationSettings, AnnotationStyle, AnnotationTool, ColorworkCreateRequest, ColorworkSettings, CounterHistoryEntry, CounterSnapshot, CounterTimerLinkMode, DocumentWorkTimeDay, PageRecognitionRecord, PageRecord, PageRotation, PageWorkRecord, PaneId, PaneSnapshot, ProgressGuide, ProgressSettings, ThumbnailGroup, ThumbnailRailOrderItem, ViewerSnapshot, PatternGuide } from './types'
 import { defaultColorworkSettings, getColorworkDimensions, resizeColorworkGrid } from './colorwork'
 import { MAX_COUNTER_HISTORY, MAX_COUNTER_ROW, advanceLinkedCounters, counterAlertState, counterSideForRow, createCounter, findCounterRewindCheckpoint, normalizeCounterSnapshots, progressGuideForCounter, reanchorProgressGuideForCounter, repeatCounterProgress, repeatCounterStepBlock, restoreCounterGroup, setCounterGroupRow, stepAuxiliaryCounter, stepRepeatCounter } from './smartCounter'
 import { CounterStepButton } from './CounterStepButton'
 import { counterFooterName } from './counterFooterDisplay'
+import './PatternGuide.css'
 import CounterPanel from './CounterPanel'
 import { repeatCounterBlockLabel, translateCounterAlert } from './counterAlertText'
 import DocumentWorkTimer, { type DocumentTimerClock, type DocumentWorkTimeTotals } from './DocumentWorkTimer'
@@ -44,6 +46,9 @@ import { normalizeWorkTimeDays } from './workTime'
 import { nearestZoomLevel, stepZoomLevel, ZOOM_LEVELS } from './viewerInteraction'
 import { PDF_RECOGNITION_VERSION } from './pdfRecognitionVersion'
 import ViewerTutorial from './ViewerTutorial'
+import PatternGuideBar from './PatternGuideBar'
+import PatternGuideSheet from './PatternGuideSheet'
+import { patternGuideView, patternPartState, restorePatternPartState, switchPatternPart, counterRow as patternCounterRow } from './patternGuide'
 import { viewerTutorialSteps } from './ViewerTutorialUtils'
 
 type Size = { width: number; height: number }
@@ -400,6 +405,8 @@ export default function Viewer() {
   const zoomMenuTriggerRef = useRef<HTMLButtonElement>(null)
   const zoomMenuPanelRef = useRef<HTMLDivElement>(null)
   const counterPanelFocusRef = useRef<HTMLButtonElement>(null)
+  const [patternSheetOpen, setPatternSheetOpen] = useState(false)
+  const patternSheetReturnFocusRef = useRef<HTMLElement | null>(null)
   const [headerMoreOpen, setHeaderMoreOpen] = useState(false)
   const [footerMoreOpen, setFooterMoreOpen] = useState(false)
   const [zoomMenuOpen, setZoomMenuOpen] = useState(false)
@@ -461,6 +468,7 @@ export default function Viewer() {
   const counters = normalizeCounterSnapshots(snapshot?.counters)
   const mainCounterBases = counters.filter((counter) => counter.kind === 'simple' && counter.unit === 'row' && !counter.linkedToId)
   const mainCounter = mainCounterBases.find((counter) => counter.id === snapshot?.counterMainId) ?? mainCounterBases[0]
+  const patternView = snapshot ? patternGuideView(snapshot.patternGuide, counters) : null
   const mainCounterCanStepBack = Boolean(snapshot && mainCounter && mainCounter.value > 1 && findCounterRewindCheckpoint(snapshot.counterHistory ?? [], counters, mainCounter.id, mainCounter.value - 1))
   const auxiliaryCounters = counters.filter((counter) => counter.id !== mainCounter?.id)
   const [counterRowEditing, setCounterRowEditing] = useState(false)
@@ -547,7 +555,7 @@ export default function Viewer() {
   const recognitionStateRef = useRef(new Map<number, Pick<PageRecognitionRecord, 'version' | 'pdfLinksDone' | 'qrLinksDone'>>())
   const [qrLinksByPage, setQrLinksByPage] = useState<Record<number, PdfQrLink[]>>({})
   const qrLinksRef = useRef(new Map<number, PdfQrLink[]>())
-  const recognitionRecordRef = useRef<Pick<DocumentRecord, 'id' | 'pageCount' | 'pdf' | 'kind'> | null>(null)
+  const recognitionRecordRef = useRef<DocumentPagesRecord | null>(null)
   const recognitionRequestTimerRef = useRef<number | undefined>(undefined)
   const recognitionRequestViewKeyRef = useRef('')
   const [recognitionErrorPages, setRecognitionErrorPages] = useState<Record<number, true>>({})
@@ -594,6 +602,19 @@ export default function Viewer() {
     setLoading(true)
     setSuspended(true)
   }, [])
+
+  // 페이지를 덧붙인 뒤 현재 작업을 저장하고 문서를 다시 연다. 활성 영역은 첫 새 페이지로 옮긴다.
+  const reopenAfterPagesAdded = useCallback((firstNewPage: number) => {
+    const current = snapshotRef.current
+    if (current) {
+      const pane = current.activePane
+      const next = { ...current, [pane]: { ...current[pane], page: firstNewPage } }
+      snapshotRef.current = next
+      setSnapshot(next)
+    }
+    resumeAfterSuspendRef.current = true
+    requestPdfSuspend()
+  }, [requestPdfSuspend])
 
   const requestPdfResume = useCallback(() => {
     if (viewerLifecycleRef.current === 'suspending') {
@@ -882,15 +903,13 @@ export default function Viewer() {
       }
       restored.primary.page = clamp(restored.primary.page, 1, record.pageCount)
       restored.secondary.page = clamp(restored.secondary.page, 1, record.pageCount)
-      const opened = record.kind === 'photos'
-        ? await openPhotoDocument(id)
-        : record.pdf ? await openPdf(record.pdf) : (() => { throw new Error('PDF 자료를 찾을 수 없습니다.') })()
+      const opened = await openDocumentPages(record)
       if (disposed || viewerLifecycleRef.current === 'suspending' || viewerLifecycleRef.current === 'suspended') {
         await opened.dispose()
         return
       }
       recognitionPdf = opened.document
-      recognitionRecordRef.current = { id, pageCount: record.pageCount, pdf: record.pdf, kind: record.kind }
+      recognitionRecordRef.current = { id, pageCount: record.pageCount, pdf: record.pdf, kind: record.kind, ...(record.pdfPageCount !== undefined ? { pdfPageCount: record.pdfPageCount } : {}) }
       pdfLinkPagesRef.current.clear()
       recognitionLoadPendingRef.current.clear()
       recognitionCacheLoadedRef.current.clear()
@@ -1591,7 +1610,7 @@ export default function Viewer() {
         let counterHistory = current.counterHistory ?? []
         if (saveHistory) {
           const historyEntryId = crypto.randomUUID()
-          const entry: CounterHistoryEntry = { id: historyEntryId, label, counters: normalizeCounterSnapshots(current.counters), guides: beforeGuides, actualRow, ...(baseCounterId ? { baseCounterId } : {}), ...(counterOnly ? { counterOnly: true } : {}), savedAt: Date.now() }
+          const entry: CounterHistoryEntry = { id: historyEntryId, label, counters: normalizeCounterSnapshots(current.counters), guides: beforeGuides, actualRow, ...(baseCounterId ? { baseCounterId } : {}), ...(counterOnly ? { counterOnly: true } : {}), ...(snapshotChanges?.patternGuide && current.patternGuide ? { patternPart: patternPartState(current.patternGuide) } : {}), savedAt: Date.now() }
           counterHistory = [...counterHistory, entry].slice(-MAX_COUNTER_HISTORY)
         } else if (!saveHistory) {
           counterHistory = counterHistory.slice(0, -1)
@@ -1833,7 +1852,7 @@ export default function Viewer() {
     void commitCounterTransaction(nextCounters, label, base.value, undefined, true, autoPanY, base.id, { counterAlertAcknowledged: alertToAcknowledge }, primaryGuide ? { kind: 'advance', pageNumber: activePage, guideId: primaryGuide.id } : undefined).finally(releaseCounterActionLock)
   }
 
-  function setCounterValue(counterId: string, value: number) {
+  function setCounterValue(counterId: string, value: number, options: { snapshotChanges?: Partial<ViewerSnapshot>; label?: string } = {}) {
     const current = snapshotRef.current
     if (!current) return
     const currentCounters = normalizeCounterSnapshots(current.counters)
@@ -1853,11 +1872,61 @@ export default function Viewer() {
     const editedRow = next.find((counter) => counter.id === counterId)
     const beforeRow = selected?.kind === 'simple' ? selected.value : selected?.currentRow
     const nextRow = editedRow?.kind === 'simple' ? editedRow.value : editedRow?.currentRow
-    if (beforeRow === nextRow) return
+    if (beforeRow === nextRow && !options.snapshotChanges) return
     const edited = next.find((counter) => counter.id === counterId)
     if (!acquireCounterActionLock()) return
     handleCounterTimerInteraction()
-    void commitCounterTransaction(next, (edited?.name ?? '카운터') + ' 숫자 보정', edited?.kind === 'simple' ? edited.value : edited?.currentRow ?? 0, undefined, true, undefined, isMainRow ? counterId : undefined, undefined, counterGuideCorrection(current, next)).finally(releaseCounterActionLock)
+    void commitCounterTransaction(next, options.label ?? (edited?.name ?? '카운터') + ' 숫자 보정', edited?.kind === 'simple' ? edited.value : edited?.currentRow ?? 0, undefined, true, undefined, isMainRow ? counterId : undefined, options.snapshotChanges, beforeRow === nextRow ? undefined : counterGuideCorrection(current, next)).finally(releaseCounterActionLock)
+  }
+
+  function switchPatternGuidePart(partId: string) {
+    const current = snapshotRef.current
+    const guide = current?.patternGuide
+    if (!current || !guide) return
+    const linked = normalizeCounterSnapshots(current.counters).find((counter) => counter.id === guide.counterId)
+    const switched = switchPatternPart(guide, partId, patternCounterRow(linked))
+    if (!switched || !linked) return
+    const title = switched.guide.parts.find((part) => part.id === partId)?.title ?? ''
+    setCounterValue(linked.id, switched.row, { snapshotChanges: { patternGuide: switched.guide }, label: t('파트 전환: {title}', { title }) })
+  }
+
+  function movePatternGuideRow(row: number) {
+    const guide = snapshotRef.current?.patternGuide
+    if (guide) setCounterValue(guide.counterId, row)
+  }
+
+  async function savePatternGuide(next: PatternGuide | null) {
+    const current = snapshotRef.current
+    if (!current || counterActionLockRef.current) return false
+    if (saveTimer.current !== undefined) window.clearTimeout(saveTimer.current)
+    saveTimer.current = undefined
+    const updated: ViewerSnapshot = { ...current }
+    if (next) updated.patternGuide = next
+    else delete updated.patternGuide
+    snapshotRef.current = updated
+    setSnapshot(updated)
+    try {
+      await saveViewerWithNotice(updated)
+      return true
+    } catch {
+      if (snapshotRef.current === updated) {
+        snapshotRef.current = current
+        setSnapshot(current)
+      }
+      return false
+    }
+  }
+
+  function openPatternGuideSheet(trigger?: HTMLElement | null) {
+    patternSheetReturnFocusRef.current = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
+    setPatternSheetOpen(true)
+  }
+
+  function closePatternGuideSheet() {
+    setPatternSheetOpen(false)
+    const target = patternSheetReturnFocusRef.current
+    patternSheetReturnFocusRef.current = null
+    window.requestAnimationFrame(() => { if (target?.isConnected) target.focus() })
   }
 
   function undoCounterAction() {
@@ -1866,7 +1935,8 @@ export default function Viewer() {
     const latest = history.at(-1)
     if (!current || !latest || !acquireCounterActionLock()) return
     if (!latest.counterOnly) handleCounterTimerInteraction()
-    void commitCounterTransaction(latest.counters, latest.label + ' 되돌리기', latest.actualRow, latest.counterOnly ? undefined : latest.guides, false, undefined, undefined, undefined, undefined, latest.counterOnly === true).finally(releaseCounterActionLock)
+    const patternChanges = latest.patternPart && current.patternGuide ? { patternGuide: restorePatternPartState(current.patternGuide, latest.patternPart) } : undefined
+    void commitCounterTransaction(latest.counters, latest.label + ' 되돌리기', latest.actualRow, latest.counterOnly ? undefined : latest.guides, false, undefined, undefined, patternChanges, undefined, latest.counterOnly === true).finally(releaseCounterActionLock)
   }
 
   function stepRepeatCounterAction(counterId: string, direction: -1 | 1) {
@@ -3195,8 +3265,10 @@ export default function Viewer() {
         </> : renderPane(snapshot.activePane, snapshot[snapshot.activePane], true)}
         {!reportMode && viewerTutorial?.mode === 'steps' && viewerTutorial.step === 2 && <div className="viewer-tutorial-progress-example" aria-hidden="true" />}
         </div>
-        {!reportMode && counterPanelVisible && <CounterPanel snapshot={snapshot} counters={counters} timerLinkMode={counterTimerMode} counterPanelRequest={counterPanelRequest} onChange={updateCounterPanel} onUndo={undoCounterAction} onRepeatStep={stepRepeatCounterAction} onCounterStep={stepAuxiliaryCounterAction} counterActionSaving={counterActionSaving} onSettingsSave={saveCounterSettings} onTimerLinkModeChange={changeCounterTimerLinkMode} onSnapshotUpdate={updateCounterSnapshot} triggerRef={counterPanelFocusRef} onCounterAdded={revealFooterCounter} onSavingChange={setCounterSettingsSaving} onClose={() => { setSavedCounterSession({ documentId: id, visible: false }); setCounterSettingsSaving(false) }} />}
+        {!reportMode && counterPanelVisible && <CounterPanel snapshot={snapshot} counters={counters} timerLinkMode={counterTimerMode} counterPanelRequest={counterPanelRequest} onChange={updateCounterPanel} onUndo={undoCounterAction} onRepeatStep={stepRepeatCounterAction} onCounterStep={stepAuxiliaryCounterAction} counterActionSaving={counterActionSaving} onSettingsSave={saveCounterSettings} onTimerLinkModeChange={changeCounterTimerLinkMode} onSnapshotUpdate={updateCounterSnapshot} triggerRef={counterPanelFocusRef} onCounterAdded={revealFooterCounter} onSavingChange={setCounterSettingsSaving} onOpenPatternGuide={openPatternGuideSheet} patternGuide={snapshot.patternGuide} onClose={() => { setSavedCounterSession({ documentId: id, visible: false }); setCounterSettingsSaving(false) }} />}
       </section>
+      {!reportMode && snapshot.patternGuide && patternView && <PatternGuideBar guide={snapshot.patternGuide} view={patternView} compact={focusView} disabled={counterActionSaving || counterSettingsSaving} onSwitchPart={switchPatternGuidePart} onMoveToRow={movePatternGuideRow} onEdit={() => openPatternGuideSheet()} />}
+      {!reportMode && patternSheetOpen && <PatternGuideSheet documentId={id} guide={snapshot.patternGuide} counters={counters} mainCounterId={mainCounter?.id} onSave={savePatternGuide} onClose={closePatternGuideSheet} />}
       <section className={'viewer-footer' + (thumbnailCollapsed ? ' thumbnail-collapsed' : '')}>
         <div className="viewer-footer-control-row">
         {!reportMode && <div className="viewer-footer-work-tools" role="group" aria-label={t('카운터')}>
@@ -3265,7 +3337,7 @@ export default function Viewer() {
         {!focusView && <>
         <div className="thumbnail-group-section">
           <div className="thumbnail-group-picker">
-            <button type="button" className="thumbnail-group-add" data-viewer-tutorial-target="page-groups" disabled={thumbnailGroupSaving} onClick={() => openThumbnailGroupDialog()}><Plus size={15} /><span>{t('그룹 추가')}</span></button>
+            <button type="button" className="thumbnail-group-add" data-viewer-tutorial-target="page-groups" disabled={thumbnailGroupSaving} aria-label={t('그룹 추가')} title={t('그룹 추가')} onClick={() => openThumbnailGroupDialog()}><Plus size={15} aria-hidden="true" /><span>{t('그룹 추가')}</span></button>
             <div className="thumbnail-group-list" ref={thumbnailGroupListRef} aria-label={t('썸네일 그룹')}>
             {thumbnailGroups.map((group) => <button
               type="button"
@@ -3307,7 +3379,7 @@ export default function Viewer() {
             </div>
             <div className="viewer-footer-mobile-controls">
               <div className="viewer-mobile-menu-anchor">
-                <button ref={zoomMenuTriggerRef} type="button" className="viewer-mobile-zoom-trigger" aria-haspopup="menu" aria-expanded={zoomMenuOpen} aria-label={t('확대 배율 {zoom}%', { zoom: Math.round(activeZoom * 100) })} title={t('확대 배율 {zoom}%', { zoom: Math.round(activeZoom * 100) })} onClick={() => setZoomMenuOpen((open) => !open)}><AnimatedNumber value={Math.round(activeZoom * 100)} format={(value) => `${formatNumber(value)}%`} resetKey={`${id}-${snapshot.activePane}`} aria-hidden="true" /></button>
+                <button ref={zoomMenuTriggerRef} type="button" className="viewer-mobile-zoom-trigger" aria-haspopup="menu" aria-expanded={zoomMenuOpen} aria-label={t('확대 배율 {zoom}%', { zoom: Math.round(activeZoom * 100) })} title={t('확대 배율 {zoom}%', { zoom: Math.round(activeZoom * 100) })} onClick={() => setZoomMenuOpen((open) => !open)}><ZoomIn className="viewer-mobile-zoom-icon" size={20} aria-hidden="true" /><AnimatedNumber value={Math.round(activeZoom * 100)} format={(value) => `${formatNumber(value)}%`} resetKey={`${id}-${snapshot.activePane}`} aria-hidden="true" /></button>
                 {zoomMenuOpen && <div ref={zoomMenuPanelRef} className="viewer-compact-menu viewer-zoom-menu" role="menu" aria-label={t('확대 배율 {zoom}%', { zoom: Math.round(activeZoom * 100) })}>
                   <div className="viewer-zoom-presets" role="group" aria-label={t('확대 배율 {zoom}%', { zoom: Math.round(activeZoom * 100) })}>
                     {ZOOM_LEVELS.map((zoom) => <button key={zoom} type="button" role="menuitemradio" aria-checked={Math.abs(activeZoom - zoom) < 0.0001} aria-label={t('확대 배율 {zoom}%', { zoom: zoom * 100 })} className={Math.abs(activeZoom - zoom) < 0.0001 ? 'selected' : ''} onClick={() => { changePane(snapshot.activePane, (pane) => ({ ...pane, zoom }), true); setZoomMenuOpen(false) }}>{zoom * 100}%</button>)}
@@ -3354,6 +3426,7 @@ export default function Viewer() {
           }}
         >
           {thumbnailItems.map((item) => renderThumbnailItem(item))}
+          <ViewerPageAdd documentId={id} pageCount={pdf.numPages} disabled={timerSaving || reportMode} onAdded={reopenAfterPagesAdded} />
           <button data-viewer-tutorial-target="report" className={'report-thumbnail' + (reportMode ? ' active' : '')} aria-label={t("뜨개보고서 열기")} aria-current={reportMode ? 'page' : undefined} disabled={timerSaving} onClick={requestReportExit}>
             <span className="report-thumbnail-icon">+<i>7</i></span><strong>{t("뜨개보고서")}</strong><small>{t("보고서 보기")}</small>
           </button>

@@ -181,6 +181,8 @@ export interface DocumentRecord {
   fileName: string
   size: number
   pageCount: number
+  /** PDF 문서에 페이지를 덧붙인 경우 `pdf`에서 오는 앞쪽 페이지 수. 그 뒤 페이지는 `photoPages`에 있다. */
+  pdfPageCount?: number
   createdAt: number
   lastOpenedAt: number | null
   tags: string[]
@@ -295,6 +297,43 @@ export interface CounterPatternInstruction {
   message: string
 }
 
+export type PatternSide = 'rs' | 'ws'
+
+export interface PatternStep {
+  id: string
+  from: number
+  to: number
+  side?: PatternSide
+  text: string
+  source?: { pageNumber: number; y: number; height: number }
+}
+
+export interface PatternPart {
+  id: string
+  title: string
+  unit: 'row' | 'step'
+  start: number
+  end: number
+  note?: string
+  steps: PatternStep[]
+  lastRow?: number
+}
+
+export interface PatternPartHistory {
+  activePartId: string | null
+  lastRows: Record<string, number>
+}
+
+export interface PatternGuide {
+  version: 1
+  counterId: string
+  activePartId: string | null
+  size?: string
+  sizes?: string[]
+  parts: PatternPart[]
+  updatedAt: number
+}
+
 export interface CounterSnapshot {
   id: string
   kind: CounterKind
@@ -341,6 +380,8 @@ export interface CounterHistoryEntry {
   actualRow: number
   baseCounterId?: string
   counterOnly?: boolean
+  /** 파트 전환 직전의 도안 지시 상태(실행 취소용) */
+  patternPart?: PatternPartHistory
   savedAt: number
 }
 
@@ -367,6 +408,7 @@ export interface ViewerSnapshot {
   counterAlertAcknowledged?: string
   thumbnailGroups?: ThumbnailGroup[]
   thumbnailRailOrder?: ThumbnailRailOrderItem[]
+  patternGuide?: PatternGuide
   updatedAt: number
 }
 
@@ -375,7 +417,7 @@ export interface PreferenceRecord {
   value: string
 }
 
-export type ChartCraft = 'knitting' | 'crochet'
+export type ChartCraft = 'knitting' | 'crochet' | 'crossStitch' | 'diamondPainting' | 'fuseBeads' | 'macramePixel' | 'latchHook' | 'quilt' | 'other'
 export type ChartUnit = 'in' | 'cm'
 export type CrochetSymbolId = 'chain' | 'slip' | 'single' | 'half-double' | 'double' | 'treble'
 
@@ -397,6 +439,37 @@ export interface ChartLayer {
   locked: boolean
 }
 
+export interface ChartGridSettings {
+  version: 1
+  cellWidth: number
+  cellHeight: number
+  horizontal: 'leftToRight' | 'rightToLeft'
+  vertical: 'topToBottom' | 'bottomToTop'
+  showRuler: boolean
+  interval: number
+  highlightLines: { interval: number; color: string; thickness: number }[]
+}
+
+export interface ChartGridSubStitch {
+  row: number
+  col: number
+  left: boolean
+  top: boolean
+  color: string
+  paletteIndex?: number
+}
+
+export interface ChartGridLine {
+  id: string
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+  color: string
+  thickness: number
+  paletteIndex?: number
+}
+
 export interface ChartDocument {
   id: string
   title: string
@@ -413,6 +486,14 @@ export interface ChartDocument {
   cells: (string | null)[]
   objects: CrochetSymbolObject[]
   layers: ChartLayer[]
+  grid?: ChartGridSettings
+  paletteSymbols?: (string | null)[]
+  paletteNames?: (string | null)[]
+  cellPaletteIndexes?: (number | null)[]
+  backgroundImage?: string | null
+  halfStitches?: ChartGridSubStitch[]
+  quarterStitches?: ChartGridSubStitch[]
+  customLines?: ChartGridLine[]
 }
 
 export interface ReportPhoto {

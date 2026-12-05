@@ -20,7 +20,7 @@
 .viewer-tutorial-icon-button { width: 44px; padding: 0; }
 .viewer-tutorial-icon-button:disabled { opacity: .42; cursor: default; }
 .viewer-tutorial-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 16px; }
-.viewer-tutorial-footer > span { color: var(--color-text-secondary); font-size: 11px; }
+.viewer-tutorial-footer > span { color: var(--color-text-secondary); font-size: 13px; }
 .viewer-tutorial-footer .viewer-tutorial-actions { flex: 0 0 auto; gap: 5px; margin: 0; }
 .viewer-tutorial-preview-menu { display: grid; gap: 0; margin-top: 14px; padding: 8px 12px; border: 1px solid var(--color-border); border-radius: 11px; background: #fff; box-shadow: 0 8px 24px rgba(15,23,42,.1); }
 .viewer-tutorial-preview-menu strong { padding: 5px 0 8px; font-size: 13px; }

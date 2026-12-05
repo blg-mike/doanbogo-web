@@ -4,7 +4,7 @@ import { getPageRecognition, savePageRecognition } from './storage'
 
 vi.mock('./storage', () => ({ getPageRecognition: vi.fn(), savePageRecognition: vi.fn() }))
 vi.mock('./pdf', () => ({ openPdf: vi.fn() }))
-vi.mock('./photoDocument', () => ({ openPhotoDocument: vi.fn() }))
+vi.mock('./photoDocument', () => ({ openDocumentPages: vi.fn() }))
 
 describe('page recognition cache failures', () => {
   afterEach(() => {

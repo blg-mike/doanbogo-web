@@ -16,6 +16,9 @@ const [homepage, homepageJs, appHtml, manifest] = await Promise.all([
 ])
 if (!homepage.includes('name="knitpeek-app-url" content="/app/"') || !homepage.includes('src="/homepage-assets/homepage.js"') || !homepageJs.includes('location.replace(appUrl + window.location.hash)')) throw new Error('Homepage app route is not configured for /app/.')
 if (!homepage.includes('<link rel="canonical" href="https://knitpeek.pages.dev/">')) throw new Error('Cloudflare homepage canonical URL is missing.')
+if (!homepage.includes('<meta name="naver-site-verification" content="1f644b8cc6ed553b658077693132e8fb">')) throw new Error('Cloudflare homepage Naver verification meta tag is missing.')
+if (Buffer.byteLength(homepage.slice(0, homepage.indexOf('</title>'))) > 4096) throw new Error('Homepage <title> must remain near the top of <head> for crawlers.')
+for (const path of homepage.matchAll(/(?:src|href)="(\/homepage-assets\/[^"]+)"/g)) await access(resolve(site, path[1].slice('/'.length)))
 if (manifest.start_url !== '/app/' || manifest.scope !== '/app/' || !appHtml.includes('/app/manifest.webmanifest')) throw new Error('The app PWA manifest is not scoped to /app/.')
 for (const path of appHtml.matchAll(/(?:src|href)="(\/app\/[^"]+)"/g)) await access(resolve(site, path[1].slice('/'.length)))
 for (const icon of manifest.icons) await access(resolve(app, icon.src))
@@ -35,8 +38,13 @@ await Promise.all([
 await writeFile(resolve(root, 'site/_headers'), `/*
   Cache-Control: no-cache
 
+/app/*
+  Cache-Control: no-cache
+  X-Robots-Tag: noindex, nofollow
+
 /app/assets/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
+  X-Robots-Tag: noindex, nofollow
 `)
 console.log('Created site/_headers')

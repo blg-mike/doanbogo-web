@@ -1,4 +1,4 @@
-import type { ChartDocument, CrochetSymbolId } from './types'
+import type { ChartCraft, ChartDocument, CrochetSymbolId } from './types'
 import { formatNumber, t } from './locales'
 
 export const defaultPalette = ['#e34b4b', '#f3b21a', '#79bb45', '#288ed4', '#694bc6', '#df72b2', '#9c694c', '#ffffff']
@@ -18,6 +18,26 @@ export function createKnittingChart(width: number, height: number, unit: 'in' | 
     id: crypto.randomUUID(), title: t('제목 없음'), craft: 'knitting', createdAt: now, updatedAt: now, lastOpenedAt: null,
     unit, width, height, gaugeStitches, gaugeRows, palette: [...defaultPalette],
     cells: Array.from({ length: width * height }, () => null), objects: [], layers: [],
+    grid: { version: 1, cellWidth: 20, cellHeight: 16, horizontal: 'rightToLeft', vertical: 'bottomToTop', showRuler: true, interval: 5, highlightLines: [] },
+  }
+}
+
+export function createGridChart(craft: Exclude<ChartCraft, 'crochet'>, width: number, height: number, unit: 'in' | 'cm', gaugeStitches: number, gaugeRows: number): ChartDocument {
+  const chart = createKnittingChart(width, height, unit, gaugeStitches, gaugeRows)
+  const cellSize: Record<ChartCraft, [number, number]> = {
+    knitting: [20, 16], crochet: [20, 20], crossStitch: [18, 18], diamondPainting: [16, 16],
+    fuseBeads: [18, 18], macramePixel: [18, 18], latchHook: [20, 20], quilt: [24, 24], other: [20, 20],
+  }
+  const highlightInterval = craft === 'crossStitch' || craft === 'latchHook' ? 10 : craft === 'fuseBeads' ? 5 : 0
+  return {
+    ...chart,
+    craft,
+    grid: {
+      ...chart.grid!,
+      cellWidth: cellSize[craft][0],
+      cellHeight: cellSize[craft][1],
+      highlightLines: highlightInterval ? [{ interval: highlightInterval, color: '#52616b', thickness: 2 }, { interval: 0, color: '#000000', thickness: 1 }] : [],
+    },
   }
 }
 
@@ -43,37 +63,9 @@ function svgHeader(width: number, height: number, content: string) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="#fff"/>${content}</svg>`
 }
 
-export function chartSvg(chart: ChartDocument) {
-  if (chart.craft === 'knitting') {
-    const size = Math.max(18, Math.min(36, 2500 / Math.max(chart.width, chart.height)))
-    const pad = 28
-    const gridWidth = chart.width * size
-    const gridHeight = chart.height * size
-    const cells = chart.cells.map((color, index) => {
-      if (!color) return ''
-      const x = index % chart.width
-      const y = Math.floor(index / chart.width)
-      return `<rect x="${pad + x * size}" y="${pad + y * size}" width="${size}" height="${size}" fill="${color}"/>`
-    }).join('')
-    const vertical = Array.from({ length: chart.width + 1 }, (_, i) => `<path d="M${pad + i * size} ${pad}V${pad + gridHeight}"/>`).join('')
-    const horizontal = Array.from({ length: chart.height + 1 }, (_, i) => `<path d="M${pad} ${pad + i * size}H${pad + gridWidth}"/>`).join('')
-    const colNums = Array.from({ length: chart.width }, (_, col) => `<text x="${pad + (col + .5) * size}" y="${pad - 8}" text-anchor="middle">${chart.width - col}</text>`).join('')
-    const rowNums = Array.from({ length: chart.height }, (_, row) => `<text x="${pad - 7}" y="${pad + (row + .65) * size}" text-anchor="end">${chart.height - row}</text>`).join('')
-    const labels = `<g fill="#667085" font-family="sans-serif" font-size="10">${colNums}${rowNums}</g>`
-    const grid = `<g>${cells}<g fill="none" stroke="#c8cdd4" stroke-width=".7">${vertical}${horizontal}</g></g>`
-    const usedColors = chart.palette.filter((color) => chart.cells.includes(color))
-    const legendColumns = Math.max(1, Math.floor(gridWidth / 58))
-    const legendRows = Math.ceil(usedColors.length / legendColumns)
-    const legend = usedColors.map((color, index) => {
-      const col = index % legendColumns
-      const row = Math.floor(index / legendColumns)
-      const x = pad + col * 58
-      const y = pad + gridHeight + 10 + row * 15
-      return `<rect x="${x}" y="${y}" width="10" height="10" rx="2" fill="${color}" stroke="#abb3bf" stroke-width=".5"/><text x="${x + 14}" y="${y + 8}" fill="#667085" font-family="sans-serif" font-size="9">${color.toUpperCase()}</text>`
-    }).join('')
-    const outputWidth = Math.max(gridWidth + pad * 2, Math.min(700, legendColumns * 58 + pad * 2))
-    const outputHeight = pad + gridHeight + (legendRows ? 10 + legendRows * 15 : 0) + pad
-    return svgHeader(outputWidth, outputHeight, grid + labels + legend)
+export function chartSvg(chart: ChartDocument, crop?: { left: number; top: number; width: number; height: number }) {
+  if (chart.craft !== 'crochet') {
+    return gridChartSvg(chart, crop)
   }
 
   const layers = new Map(chart.layers.map((layer, index) => [layer.id, { index, visible: layer.visible }]))
@@ -87,28 +79,109 @@ export function chartSvg(chart: ChartDocument) {
   return svgHeader(1000, used.length ? 840 : 800, objects + legend)
 }
 
+function xmlText(value: string) {
+  return value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[char]!)
+}
+
+function gridChartSvg(chart: ChartDocument, crop = { left: 0, top: 0, width: chart.width, height: chart.height }) {
+  const gridSettings = chart.grid
+  const size = Math.max(16, Math.min(32, 2500 / Math.max(crop.width, crop.height)))
+  const cellWidth = size * ((gridSettings?.cellWidth ?? 20) / 20)
+  const cellHeight = size * ((gridSettings?.cellHeight ?? 20) / 20)
+  const pad = 28
+  const gridWidth = crop.width * cellWidth
+  const gridHeight = crop.height * cellHeight
+  const right = Math.min(chart.width, crop.left + crop.width)
+  const bottom = Math.min(chart.height, crop.top + crop.height)
+  const cellParts: string[] = []
+  const usedIndexes = new Set<number>()
+  for (let row = crop.top; row < bottom; row++) for (let col = crop.left; col < right; col++) {
+    const index = row * chart.width + col
+    const color = chart.cells[index]
+    if (!color) continue
+    const x = pad + (col - crop.left) * cellWidth
+    const y = pad + (row - crop.top) * cellHeight
+    cellParts.push(`<rect x="${x}" y="${y}" width="${cellWidth}" height="${cellHeight}" fill="${color}"/>`)
+    const paletteIndex = chart.cellPaletteIndexes?.[index] ?? chart.palette.indexOf(color)
+    if (paletteIndex >= 0) usedIndexes.add(paletteIndex)
+    const symbol = paletteIndex >= 0 ? chart.paletteSymbols?.[paletteIndex] : null
+    if (symbol) cellParts.push(`<text x="${x + cellWidth / 2}" y="${y + cellHeight * .66}" text-anchor="middle" fill="#17212b" font-family="sans-serif" font-size="${Math.min(10, size * .42)}">${xmlText(symbol.slice(0, 5))}</text>`)
+  }
+  for (const stitch of chart.halfStitches ?? []) {
+    if (stitch.col < crop.left || stitch.col >= right || stitch.row < crop.top || stitch.row >= bottom) continue
+    const x = pad + (stitch.col - crop.left) * cellWidth; const y = pad + (stitch.row - crop.top) * cellHeight
+    const points = stitch.left ? stitch.top ? [[x, y], [x + cellWidth, y], [x, y + cellHeight]] : [[x, y], [x, y + cellHeight], [x + cellWidth, y + cellHeight]] : stitch.top ? [[x, y], [x + cellWidth, y], [x + cellWidth, y + cellHeight]] : [[x + cellWidth, y], [x + cellWidth, y + cellHeight], [x, y + cellHeight]]
+    cellParts.push(`<path d="M${points[0][0]} ${points[0][1]}L${points[1][0]} ${points[1][1]}L${points[2][0]} ${points[2][1]}Z" fill="${stitch.color}"/>`)
+    const index = stitch.paletteIndex ?? chart.palette.indexOf(stitch.color); if (index >= 0) usedIndexes.add(index)
+  }
+  for (const stitch of chart.quarterStitches ?? []) {
+    if (stitch.col < crop.left || stitch.col >= right || stitch.row < crop.top || stitch.row >= bottom) continue
+    const x = pad + (stitch.col - crop.left) * cellWidth + (stitch.left ? 0 : cellWidth / 2)
+    const y = pad + (stitch.row - crop.top) * cellHeight + (stitch.top ? 0 : cellHeight / 2)
+    cellParts.push(`<rect x="${x}" y="${y}" width="${cellWidth / 2}" height="${cellHeight / 2}" fill="${stitch.color}"/>`)
+    const index = stitch.paletteIndex ?? chart.palette.indexOf(stitch.color); if (index >= 0) usedIndexes.add(index)
+  }
+  const image = chart.backgroundImage ? `<image href="${chart.backgroundImage}" x="${pad}" y="${pad}" width="${gridWidth}" height="${gridHeight}" opacity=".28" preserveAspectRatio="none"/>` : ''
+  const vertical = Array.from({ length: crop.width + 1 }, (_, i) => `<path d="M${pad + i * cellWidth} ${pad}V${pad + gridHeight}"/>`).join('')
+  const horizontal = Array.from({ length: crop.height + 1 }, (_, i) => `<path d="M${pad} ${pad + i * cellHeight}H${pad + gridWidth}"/>`).join('')
+  const highlights = (gridSettings?.highlightLines ?? []).filter((line) => line.interval > 0).map((line) => {
+    const verticals = Array.from({ length: chart.width }, (_, offset) => offset + 1).filter((offset) => offset % line.interval === 0 && offset < chart.width).map((offset) => {
+      const gridCol = gridSettings?.horizontal === 'leftToRight' ? offset : chart.width - offset
+      return gridCol >= crop.left && gridCol <= right ? `<path d="M${pad + (gridCol - crop.left) * cellWidth} ${pad}V${pad + gridHeight}"/>` : ''
+    }).join('')
+    const horizontals = Array.from({ length: chart.height }, (_, offset) => offset + 1).filter((offset) => offset % line.interval === 0 && offset < chart.height).map((offset) => {
+      const gridRow = gridSettings?.vertical === 'topToBottom' ? offset : chart.height - offset
+      return gridRow >= crop.top && gridRow <= bottom ? `<path d="M${pad} ${pad + (gridRow - crop.top) * cellHeight}H${pad + gridWidth}"/>` : ''
+    }).join('')
+    return `<g fill="none" stroke="${line.color}" stroke-width="${line.thickness}">${verticals}${horizontals}</g>`
+  }).join('')
+  const customLines = (chart.customLines ?? []).map((line) => `<path d="M${pad + (line.x1 - crop.left) * cellWidth} ${pad + (line.y1 - crop.top) * cellHeight}L${pad + (line.x2 - crop.left) * cellWidth} ${pad + (line.y2 - crop.top) * cellHeight}" fill="none" stroke="${line.color}" stroke-width="${line.thickness}"/>`).join('')
+  const grid = `<g>${image}${cellParts.join('')}<g fill="none" stroke="#c8cdd4" stroke-width=".7">${vertical}${horizontal}</g>${highlights}${customLines}</g>`
+  const colNums = gridSettings?.showRuler === false ? '' : Array.from({ length: crop.width }, (_, offset) => {
+    const col = crop.left + offset; const number = gridSettings?.horizontal === 'leftToRight' ? col + 1 : chart.width - col
+    return (number - 1) % (gridSettings?.interval ?? 5) === 0 || col === chart.width - 1 ? `<text x="${pad + (offset + .5) * cellWidth}" y="${pad - 8}" text-anchor="middle">${number}</text>` : ''
+  }).join('')
+  const rowNums = gridSettings?.showRuler === false ? '' : Array.from({ length: crop.height }, (_, offset) => {
+    const row = crop.top + offset; const number = gridSettings?.vertical === 'topToBottom' ? row + 1 : chart.height - row
+    return (number - 1) % (gridSettings?.interval ?? 5) === 0 || row === chart.height - 1 ? `<text x="${pad - 7}" y="${pad + (offset + .65) * cellHeight}" text-anchor="end">${number}</text>` : ''
+  }).join('')
+  const labels = `<g fill="#667085" font-family="sans-serif" font-size="10">${colNums}${rowNums}</g>`
+  if (!usedIndexes.size) chart.palette.forEach((color, index) => { if (chart.cells.includes(color)) usedIndexes.add(index) })
+  const used = [...usedIndexes].sort((a, b) => a - b)
+  const legendColumns = Math.max(1, Math.floor(Math.max(gridWidth, 174) / 90))
+  const legendRows = Math.ceil(used.length / legendColumns)
+  const legend = used.map((paletteIndex, index) => {
+    const color = chart.palette[paletteIndex] ?? '#000000'
+    const col = index % legendColumns; const row = Math.floor(index / legendColumns)
+    const x = pad + col * 90; const y = pad + gridHeight + 10 + row * 16
+    const symbol = chart.paletteSymbols?.[paletteIndex]
+    const name = chart.paletteNames?.[paletteIndex] || color.toUpperCase()
+    return `<rect x="${x}" y="${y}" width="11" height="11" rx="2" fill="${color}" stroke="#abb3bf" stroke-width=".5"/><text x="${x + 15}" y="${y + 9}" fill="#45546a" font-family="sans-serif" font-size="9">${xmlText([symbol, name].filter(Boolean).join(' · '))}</text>`
+  }).join('')
+  const outputWidth = Math.max(gridWidth + pad * 2, legendColumns * 90 + pad * 2)
+  const outputHeight = pad + gridHeight + (legendRows ? 10 + legendRows * 16 : 0) + pad
+  return svgHeader(outputWidth, outputHeight, grid + labels + legend)
+}
+
 export async function exportChart(chart: ChartDocument, format: 'png' | 'pdf') {
+  if (format === 'pdf' && chart.craft !== 'crochet') {
+    const size = Math.max(16, Math.min(32, 2500 / Math.max(chart.width, chart.height)))
+    const cellWidth = size * ((chart.grid?.cellWidth ?? 20) / 20)
+    const cellHeight = size * ((chart.grid?.cellHeight ?? 20) / 20)
+    const tileWidth = Math.max(1, Math.floor(640 / cellWidth))
+    const tileHeight = Math.max(1, Math.floor(730 / cellHeight))
+    const pages: { jpeg: Uint8Array; width: number; height: number }[] = []
+    for (let top = 0; top < chart.height; top += tileHeight) for (let left = 0; left < chart.width; left += tileWidth) {
+      const svg = chartSvg(chart, { left, top, width: Math.min(tileWidth, chart.width - left), height: Math.min(tileHeight, chart.height - top) })
+      const { canvas, width, height } = await rasterizeChartSvg(svg, 2200)
+      const jpegUrl = canvas.toDataURL('image/jpeg', .94)
+      pages.push({ jpeg: Uint8Array.from(atob(jpegUrl.slice(jpegUrl.indexOf(',') + 1)), (char) => char.charCodeAt(0)), width, height })
+    }
+    downloadBlob(makeRasterPdf(pages), sanitizeFileName(chart.title) + '.pdf')
+    return
+  }
   const svg = chartSvg(chart)
-  const match = svg.match(/width="([\d.]+)" height="([\d.]+)"/)
-  const sourceWidth = Number(match?.[1] ?? 1000)
-  const sourceHeight = Number(match?.[2] ?? 800)
-  const scale = Math.min(1, 2800 / sourceWidth, 2800 / sourceHeight)
-  const width = Math.max(1, Math.round(sourceWidth * scale))
-  const height = Math.max(1, Math.round(sourceHeight * scale))
-  const image = new Image()
-  image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
-  await new Promise<void>((resolve, reject) => {
-    image.onload = () => resolve()
-    image.onerror = () => reject(new Error('차트 이미지를 만들지 못했습니다.'))
-  })
-  const canvas = window.document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
-  const context = canvas.getContext('2d')
-  if (!context) throw new Error('이미지 내보내기를 시작하지 못했습니다.')
-  context.fillStyle = '#fff'
-  context.fillRect(0, 0, width, height)
-  context.drawImage(image, 0, 0, width, height)
+  const { canvas, width, height } = await rasterizeChartSvg(svg, 2800)
 
   let blob: Blob
   if (format === 'png') {
@@ -118,11 +191,34 @@ export async function exportChart(chart: ChartDocument, format: 'png' | 'pdf') {
     const jpeg = Uint8Array.from(atob(jpegUrl.slice(jpegUrl.indexOf(',') + 1)), (char) => char.charCodeAt(0))
     blob = makeImagePdf(jpeg, width, height)
   }
+  downloadBlob(blob, sanitizeFileName(chart.title) + '.' + format)
+}
+
+async function rasterizeChartSvg(svg: string, maxDimension: number) {
+  const match = svg.match(/width="([\d.]+)" height="([\d.]+)"/)
+  const sourceWidth = Number(match?.[1] ?? 1000)
+  const sourceHeight = Number(match?.[2] ?? 800)
+  const scale = Math.min(1, maxDimension / sourceWidth, maxDimension / sourceHeight)
+  const width = Math.max(1, Math.round(sourceWidth * scale))
+  const height = Math.max(1, Math.round(sourceHeight * scale))
+  const image = new Image()
+  image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
+  await new Promise<void>((resolve, reject) => {
+    image.onload = () => resolve()
+    image.onerror = () => reject(new Error('차트 이미지를 만들지 못했습니다.'))
+  })
+  const canvas = window.document.createElement('canvas')
+  canvas.width = width; canvas.height = height
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('이미지 내보내기를 시작하지 못했습니다.')
+  context.fillStyle = '#fff'; context.fillRect(0, 0, width, height); context.drawImage(image, 0, 0, width, height)
+  return { canvas, width, height }
+}
+
+function downloadBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob)
   const anchor = window.document.createElement('a')
-  anchor.href = url
-  anchor.download = sanitizeFileName(chart.title) + '.' + format
-  anchor.click()
+  anchor.href = url; anchor.download = name; anchor.click()
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 

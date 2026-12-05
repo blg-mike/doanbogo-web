@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
-import { addDocument, addDocumentWorkSessions, addDocumentWorkTime, appendPhotoPages, createPhotoFolder, deleteDocument, deleteKnittingReport, duplicateDocument, getHomeProject, getKnittingReportById, getKnittingReports, getPageRecognition, getPageWork, getPages, getPhotoPage, getPhotoPages, getViewer, listDocuments, listHomeReports, markOpened, normalizePageWork, renameDocument, resetDocumentWorkTime, saveDocumentWorkTimeNote, saveKnittingReport, savePageRecognition, savePageRecords, savePageWork, saveViewer, saveViewerAndPageWorks, setPageFlag, updateTags } from './storage'
+import { addDocument, addDocumentWorkSessions, addDocumentWorkTime, appendPhotoPages, createPhotoFolder, deleteChart, deleteDocument, deleteKnittingReport, duplicateChart, duplicateDocument, getChart, getHomeProject, getKnittingReportById, getKnittingReports, getPageRecognition, getPageWork, getPages, getPhotoPage, getPhotoPages, getViewer, listDocuments, listHomeReports, markOpened, normalizePageWork, renameDocument, resetDocumentWorkTime, saveChart, saveDocumentWorkTimeNote, saveKnittingReport, savePageRecognition, savePageRecords, savePageWork, saveViewer, saveViewerAndPageWorks, setPageFlag, updateTags } from './storage'
+import { createKnittingChart } from './charts'
 import { createCounter } from './smartCounter'
 import type { DocumentRecord, KnittingReport } from './types'
 import { localWorkDateKey } from './workTime'
@@ -20,6 +21,30 @@ function makeDocument(id: string, fileName: string, createdAt: number, tags: str
 }
 
 describe('local document storage', () => {
+  it('duplicates the complete grid extension data without sharing mutable arrays', async () => {
+    const chart = createKnittingChart(2, 2, 'cm', 18, 24)
+    chart.grid!.highlightLines = [{ interval: 5, color: '#333333', thickness: 2 }]
+    chart.paletteSymbols = ['knit', null, null, null, null, null, null, null]
+    chart.paletteNames = ['DMC 310 Black', null, null, null, null, null, null, null]
+    chart.cellPaletteIndexes = [0, null, null, null]
+    chart.backgroundImage = 'data:image/png;base64,aGVsbG8='
+    chart.halfStitches = [{ row: 0, col: 1, left: true, top: false, color: chart.palette[0] }]
+    chart.quarterStitches = [{ row: 1, col: 1, left: false, top: true, color: chart.palette[1] }]
+    chart.customLines = [{ id: 'back-1', x1: 0, y1: 0, x2: 2, y2: 2, color: chart.palette[0], thickness: 2 }]
+    await saveChart(chart)
+
+    const copy = await duplicateChart(chart.id)
+
+    expect(copy).toMatchObject({ paletteSymbols: chart.paletteSymbols, paletteNames: chart.paletteNames, cellPaletteIndexes: chart.cellPaletteIndexes, backgroundImage: chart.backgroundImage, halfStitches: chart.halfStitches, quarterStitches: chart.quarterStitches, customLines: chart.customLines })
+    copy.grid!.highlightLines[0].interval = 3
+    copy.halfStitches![0].row = 1
+    expect((await getChart(chart.id))?.grid?.highlightLines[0].interval).toBe(5)
+    expect((await getChart(chart.id))?.halfStitches?.[0].row).toBe(0)
+
+    await deleteChart(chart.id)
+    await deleteChart(copy.id)
+  })
+
   it('deletes one report and its home summary atomically without deleting the project or its other reports', async () => {
     const document = makeDocument(crypto.randomUUID(), 'Report deletion.pdf', Date.now())
     await addDocument(document)
@@ -217,6 +242,30 @@ describe('local document storage', () => {
 
     await deleteDocument(folder.id)
     expect(await getPhotoPages(folder.id)).toEqual([])
+    await deleteDocument(copy.id)
+  })
+
+  it('appends image pages after the PDF pages and duplicates them with the PDF', async () => {
+    const original = makeDocument(crypto.randomUUID(), 'Mixed.pdf', Date.now())
+    await addDocument(original)
+    await appendPhotoPages(original.id, [
+      { blob: new Blob(['extra-1'], { type: 'image/jpeg' }), width: 100, height: 200, addedAt: 1, sourceName: 'extra-1.jpg' },
+      { blob: new Blob(['extra-22'], { type: 'image/jpeg' }), width: 200, height: 100, addedAt: 2, sourceName: 'extra-2.jpg' },
+    ])
+    const saved = (await listDocuments()).find((item) => item.id === original.id)!
+    expect(saved).toMatchObject({ pageCount: original.pageCount + 2, pdfPageCount: original.pageCount, size: original.size + 15 })
+    expect((await getPhotoPages(original.id)).map((photo) => photo.pageNumber)).toEqual([original.pageCount + 1, original.pageCount + 2])
+    expect((await getHomeProject('document', original.id))?.pageCount).toBe(original.pageCount + 2)
+
+    await appendPhotoPages(original.id, [{ blob: new Blob(['extra-3'], { type: 'image/jpeg' }), width: 1, height: 1, addedAt: 3, sourceName: 'extra-3.jpg' }])
+    expect((await listDocuments()).find((item) => item.id === original.id)).toMatchObject({ pageCount: original.pageCount + 3, pdfPageCount: original.pageCount })
+
+    const copy = await duplicateDocument(original.id)
+    expect(copy).toMatchObject({ pageCount: original.pageCount + 3, pdfPageCount: original.pageCount, size: original.size + 22 })
+    expect((await getPhotoPages(copy.id)).map((photo) => [photo.pageNumber, photo.sourceName])).toEqual([[original.pageCount + 1, 'extra-1.jpg'], [original.pageCount + 2, 'extra-2.jpg'], [original.pageCount + 3, 'extra-3.jpg']])
+
+    await deleteDocument(original.id)
+    expect(await getPhotoPages(original.id)).toEqual([])
     await deleteDocument(copy.id)
   })
 

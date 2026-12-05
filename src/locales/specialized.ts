@@ -222,6 +222,7 @@ export const specializedTranslations: Record<'en' | 'ja' | 'de' | 'da' | 'nb' | 
 const progressLineMenuTranslations: typeof specializedTranslations = {
   en: {
     '진행선 메뉴': 'Progress line menu',
+    '마커 위치 {value}%': 'Marker position {value}%',
     '참고선 메뉴': 'Reference line menu',
     '진행선 스타일': 'Progress line style',
     '참고선 스타일': 'Reference line style',
@@ -231,6 +232,7 @@ const progressLineMenuTranslations: typeof specializedTranslations = {
   },
   ja: {
     '진행선 메뉴': '進行線メニュー',
+    '마커 위치 {value}%': 'マーカー位置 {value}%',
     '참고선 메뉴': '補助線メニュー',
     '진행선 스타일': '進行線のスタイル',
     '참고선 스타일': '補助線のスタイル',
@@ -240,6 +242,7 @@ const progressLineMenuTranslations: typeof specializedTranslations = {
   },
   de: {
     '진행선 메뉴': 'Menü der Fortschrittslinie',
+    '마커 위치 {value}%': 'Markierungsposition {value} %',
     '참고선 메뉴': 'Menü der Referenzlinie',
     '진행선 스타일': 'Stil der Fortschrittslinie',
     '참고선 스타일': 'Stil der Referenzlinie',
@@ -249,6 +252,7 @@ const progressLineMenuTranslations: typeof specializedTranslations = {
   },
   da: {
     '진행선 메뉴': 'Menu for fremdriftslinje',
+    '마커 위치 {value}%': 'Markørposition {value} %',
     '참고선 메뉴': 'Menu for referencelinje',
     '진행선 스타일': 'Fremdriftslinjens stil',
     '참고선 스타일': 'Referencelinjens stil',
@@ -258,6 +262,7 @@ const progressLineMenuTranslations: typeof specializedTranslations = {
   },
   nb: {
     '진행선 메뉴': 'Meny for fremdriftslinje',
+    '마커 위치 {value}%': 'Markørposisjon {value} %',
     '참고선 메뉴': 'Meny for referanselinje',
     '진행선 스타일': 'Stil for fremdriftslinje',
     '참고선 스타일': 'Stil for referanselinje',
@@ -267,6 +272,7 @@ const progressLineMenuTranslations: typeof specializedTranslations = {
   },
   fi: {
     '진행선 메뉴': 'Edistymisviivan valikko',
+    '마커 위치 {value}%': 'Merkin sijainti {value} %',
     '참고선 메뉴': 'Viiteviivan valikko',
     '진행선 스타일': 'Edistymisviivan tyyli',
     '참고선 스타일': 'Viiteviivan tyyli',
@@ -803,6 +809,64 @@ Object.assign(specializedTranslations.de, viewerTutorialTranslations.de)
 Object.assign(specializedTranslations.da, viewerTutorialTranslations.da)
 Object.assign(specializedTranslations.nb, viewerTutorialTranslations.nb)
 Object.assign(specializedTranslations.fi, viewerTutorialTranslations.fi)
+
+const patternTranslations: Record<'en' | 'ja' | 'de' | 'da' | 'nb' | 'fi', Partial<Record<LocaleKey, string>>> = {
+  en: {
+    '패턴 만들기': 'Create a pattern', '사진으로 시작하기': 'Start with a photo', '사진을 색상 모눈으로 바꿔 편집합니다.': 'Convert a photo to a color grid and edit it.',
+    '사진에서 색상 픽셀을 찾지 못했습니다.': 'No visible color pixels were found in the photo.', '사진을 읽을 수 없습니다. 다른 이미지를 선택해 주세요.': 'Could not read the photo. Choose another image.',
+    '최대 색상 수': 'Maximum colors', '사진을 모눈으로 바꾸는 중…': 'Converting photo to a grid…', '사진 모눈 미리보기': 'Photo grid preview', '사진 선택': 'Choose a photo',
+    '공예 유형': 'Craft type', '십자수 도안': 'Cross-stitch chart', '보석십자수 도안': 'Diamond-painting chart', '비즈 공예 도안': 'Fuse-bead chart',
+    '픽셀 마크라메 도안': 'Pixel macramé chart', '래치훅 도안': 'Latch-hook chart', '퀼트 도안': 'Quilt chart', '기타 모눈 도안': 'Other grid chart',
+    'PatternMaker JSON 불러오기': 'Import PatternMaker JSON', 'PatternMaker JSON 파일': 'PatternMaker JSON file', '모눈 설정': 'Grid settings', '가로 칸 비율': 'Cell width ratio', '세로 칸 비율': 'Cell height ratio',
+    '가로 눈금 방향': 'Column numbering direction', '세로 눈금 방향': 'Row numbering direction', '왼쪽에서 오른쪽': 'Left to right', '오른쪽에서 왼쪽': 'Right to left', '위에서 아래': 'Top to bottom', '아래에서 위': 'Bottom to top',
+    '눈금 표시': 'Show rulers', '눈금 간격': 'Ruler interval', '강조선 간격': 'Highlight interval', '배경 사진': 'Tracing image', '배경 사진 제거': 'Remove tracing image', '1/2 스티치': 'Half stitch', '1/4 스티치': 'Quarter stitch', '백스티치': 'Backstitch',
+    '가로 코 수': 'Stitches across', '세로 단 수': 'Rows', '호환 JSON 저장': 'Export compatible JSON', '서술형 도안': 'Written instructions', '왕복뜨기': 'Flat knitting', '원형뜨기': 'Circular knitting',
+    '서술형 패턴': 'Written pattern', '현재 단 진행': 'Current row progress', '이전 단': 'Previous row', '다음 단': 'Next row', '행 진행': 'Row by row', '코 진행': 'Stitch by stitch', '뜨기 진행 시작': 'Start knitting progress', '진행 중지': 'Stop progress',
+    '글자 도장': 'Text stamp', '도장 문구': 'Stamp text', '모눈에 넣기': 'Stamp onto grid', '영문 대문자와 숫자만 20자까지 입력할 수 있습니다.': 'Use up to 20 uppercase English letters and numbers.', '색상 기호 사전': 'Color and stitch key', '기호': 'Symbol', '기호 없음': 'No symbol', '색상표': 'Palette',
+  },
+  ja: {
+    '패턴 만들기': 'パターン作成', '사진으로 시작하기': '写真から作成', '사진을 색상 모눈으로 바꿔 편집합니다.': '写真を色のマス目に変換して編集します。', '사진에서 색상 픽셀을 찾지 못했습니다.': '写真に色のある画素がありません。', '사진을 읽을 수 없습니다. 다른 이미지를 선택해 주세요.': '写真を読み込めません。別の画像を選んでください。',
+    '최대 색상 수': '最大色数', '사진을 모눈으로 바꾸는 중…': '写真をマス目に変換中…', '사진 모눈 미리보기': '写真のマス目プレビュー', '사진 선택': '写真を選択', '공예 유형': '手芸の種類', '십자수 도안': 'クロスステッチ図案', '보석십자수 도안': 'ダイヤモンドアート図案', '비즈 공예 도안': 'アイロンビーズ図案', '픽셀 마크라메 도안': 'ピクセルマクラメ図案', '래치훅 도안': 'ラッチフック図案', '퀼트 도안': 'キルト図案', '기타 모눈 도안': 'その他のマス目図案',
+    'PatternMaker JSON 불러오기': 'PatternMaker JSONを読み込む', 'PatternMaker JSON 파일': 'PatternMaker JSONファイル', '모눈 설정': 'マス目設定', '가로 칸 비율': '横のマス比率', '세로 칸 비율': '縦のマス比率', '가로 눈금 방향': '横目盛りの方向', '세로 눈금 방향': '縦目盛りの方向', '왼쪽에서 오른쪽': '左から右', '오른쪽에서 왼쪽': '右から左', '위에서 아래': '上から下', '아래에서 위': '下から上', '눈금 표시': '目盛りを表示', '눈금 간격': '目盛り間隔', '강조선 간격': '強調線の間隔', '배경 사진': '下絵写真', '배경 사진 제거': '下絵写真を削除', '1/2 스티치': 'ハーフステッチ', '1/4 스티치': 'クォーターステッチ', '백스티치': 'バックステッチ', '가로 코 수': '横の目数', '세로 단 수': '縦の段数', '호환 JSON 저장': '互換JSONを保存', '서술형 도안': '文章パターン', '왕복뜨기': '往復編み', '원형뜨기': '輪編み', '서술형 패턴': '文章パターン', '현재 단 진행': '現在の段の進捗', '이전 단': '前の段', '다음 단': '次の段', '행 진행': '段ごと', '코 진행': '目ごと', '뜨기 진행 시작': '編み進捗を開始', '진행 중지': '進捗を停止', '글자 도장': '文字スタンプ', '도장 문구': 'スタンプ文字', '모눈에 넣기': 'マス目に追加', '영문 대문자와 숫자만 20자까지 입력할 수 있습니다.': '英大文字と数字を20文字まで入力できます。', '색상 기호 사전': '色・記号一覧', '기호': '記号', '기호 없음': '記号なし', '색상표': 'パレット',
+  },
+  de: {
+    '패턴 만들기': 'Muster erstellen', '사진으로 시작하기': 'Mit Foto starten', '사진을 색상 모눈으로 바꿔 편집합니다.': 'Foto in ein Farbdiagramm umwandeln und bearbeiten.', '사진에서 색상 픽셀을 찾지 못했습니다.': 'Das Foto enthält keine sichtbaren Farbpixel.', '사진을 읽을 수 없습니다. 다른 이미지를 선택해 주세요.': 'Das Foto konnte nicht gelesen werden. Wähle ein anderes Bild.', '최대 색상 수': 'Maximale Farben', '사진을 모눈으로 바꾸는 중…': 'Foto wird in ein Diagramm umgewandelt…', '사진 모눈 미리보기': 'Diagrammvorschau', '사진 선택': 'Foto auswählen', '공예 유형': 'Handarbeitsart', '십자수 도안': 'Kreuzstichdiagramm', '보석십자수 도안': 'Diamantbilddiagramm', '비즈 공예 도안': 'Bügelperlenmuster', '픽셀 마크라메 도안': 'Pixel-Makrameemuster', '래치훅 도안': 'Knüpfteppichmuster', '퀼트 도안': 'Quiltmuster', '기타 모눈 도안': 'Sonstiges Diagramm',
+    'PatternMaker JSON 불러오기': 'PatternMaker-JSON importieren', 'PatternMaker JSON 파일': 'PatternMaker-JSON-Datei', '모눈 설정': 'Diagrammeinstellungen', '가로 칸 비율': 'Zellbreite', '세로 칸 비율': 'Zellhöhe', '가로 눈금 방향': 'Nummerierung der Spalten', '세로 눈금 방향': 'Nummerierung der Reihen', '왼쪽에서 오른쪽': 'Von links nach rechts', '오른쪽에서 왼쪽': 'Von rechts nach links', '위에서 아래': 'Von oben nach unten', '아래에서 위': 'Von unten nach oben', '눈금 표시': 'Lineale anzeigen', '눈금 간격': 'Linealabstand', '강조선 간격': 'Abstand der Hervorhebungslinien', '배경 사진': 'Vorlagenbild', '배경 사진 제거': 'Vorlagenbild entfernen', '1/2 스티치': 'Halber Stich', '1/4 스티치': 'Viertelstich', '백스티치': 'Rückstich', '가로 코 수': 'Maschen in der Breite', '세로 단 수': 'Reihen', '호환 JSON 저장': 'Kompatibles JSON exportieren', '서술형 도안': 'Schriftliche Anleitung', '왕복뜨기': 'Flachstricken', '원형뜨기': 'Rundstricken', '서술형 패턴': 'Schriftliches Muster', '현재 단 진행': 'Fortschritt der aktuellen Reihe', '이전 단': 'Vorherige Reihe', '다음 단': 'Nächste Reihe', '행 진행': 'Reihe für Reihe', '코 진행': 'Masche für Masche', '뜨기 진행 시작': 'Strickfortschritt starten', '진행 중지': 'Fortschritt stoppen', '글자 도장': 'Textstempel', '도장 문구': 'Stempeltext', '모눈에 넣기': 'Ins Diagramm einfügen', '영문 대문자와 숫자만 20자까지 입력할 수 있습니다.': 'Bis zu 20 Großbuchstaben und Ziffern.', '색상 기호 사전': 'Farb- und Symbollegende', '기호': 'Symbol', '기호 없음': 'Kein Symbol', '색상표': 'Farbpalette',
+  },
+  da: {
+    '패턴 만들기': 'Opret mønster', '사진으로 시작하기': 'Start med et foto', '사진을 색상 모눈으로 바꿔 편집합니다.': 'Lav fotoet om til et farveskema, og rediger det.', '사진에서 색상 픽셀을 찾지 못했습니다.': 'Fotoet indeholder ingen synlige farvepixler.', '사진을 읽을 수 없습니다. 다른 이미지를 선택해 주세요.': 'Fotoet kunne ikke læses. Vælg et andet billede.', '최대 색상 수': 'Maks. antal farver', '사진을 모눈으로 바꾸는 중…': 'Konverterer foto til skema…', '사진 모눈 미리보기': 'Forhåndsvisning af skema', '사진 선택': 'Vælg foto', '공예 유형': 'Håndarbejdstype', '십자수 도안': 'Korsstingsmønster', '보석십자수 도안': 'Diamantmalingsmønster', '비즈 공예 도안': 'Perlemønster', '픽셀 마크라메 도안': 'Pixelmakramémønster', '래치훅 도안': 'Latch hook-mønster', '퀼트 도안': 'Quiltemønster', '기타 모눈 도안': 'Andet skema',
+    'PatternMaker JSON 불러오기': 'Importér PatternMaker-JSON', 'PatternMaker JSON 파일': 'PatternMaker-JSON-fil', '모눈 설정': 'Skemaindstillinger', '가로 칸 비율': 'Cellebredde', '세로 칸 비율': 'Cellehøjde', '가로 눈금 방향': 'Kolonnenummerering', '세로 눈금 방향': 'Rækkenummerering', '왼쪽에서 오른쪽': 'Venstre mod højre', '오른쪽에서 왼쪽': 'Højre mod venstre', '위에서 아래': 'Oppefra og ned', '아래에서 위': 'Nedefra og op', '눈금 표시': 'Vis linealer', '눈금 간격': 'Linealafstand', '강조선 간격': 'Afstand mellem fremhævede linjer', '배경 사진': 'Sporingsbillede', '배경 사진 제거': 'Fjern sporingsbillede', '1/2 스티치': 'Halvmaske', '1/4 스티치': 'Kvartmaske', '백스티치': 'Stikkesting', '가로 코 수': 'Masker på tværs', '세로 단 수': 'Rækker', '호환 JSON 저장': 'Eksportér kompatibel JSON', '서술형 도안': 'Skriftlig opskrift', '왕복뜨기': 'Fladstrik', '원형뜨기': 'Rundstrik', '서술형 패턴': 'Skriftligt mønster', '현재 단 진행': 'Aktuel rækkefremgang', '이전 단': 'Forrige række', '다음 단': 'Næste række', '행 진행': 'Række for række', '코 진행': 'Maske for maske', '뜨기 진행 시작': 'Start strikkefremgang', '진행 중지': 'Stop fremgang', '글자 도장': 'Tekststempel', '도장 문구': 'Stempeltekst', '모눈에 넣기': 'Indsæt i skema', '영문 대문자와 숫자만 20자까지 입력할 수 있습니다.': 'Brug op til 20 store bogstaver og tal.', '색상 기호 사전': 'Farve- og symbolforklaring', '기호': 'Symbol', '기호 없음': 'Intet symbol', '색상표': 'Farvepalette',
+  },
+  nb: {
+    '패턴 만들기': 'Lag mønster', '사진으로 시작하기': 'Start med et bilde', '사진을 색상 모눈으로 바꿔 편집합니다.': 'Gjør bildet om til et fargeskjema og rediger det.', '사진에서 색상 픽셀을 찾지 못했습니다.': 'Fant ingen synlige fargepiksler i bildet.', '사진을 읽을 수 없습니다. 다른 이미지를 선택해 주세요.': 'Kunne ikke lese bildet. Velg et annet bilde.', '최대 색상 수': 'Maks. antall farger', '사진을 모눈으로 바꾸는 중…': 'Konverterer bildet til skjema…', '사진 모눈 미리보기': 'Forhåndsvisning av skjema', '사진 선택': 'Velg bilde', '공예 유형': 'Håndarbeidstype', '십자수 도안': 'Korsstingsmønster', '보석십자수 도안': 'Diamantmalingsmønster', '비즈 공예 도안': 'Perlemønster', '픽셀 마크라메 도안': 'Pixelmakramémønster', '래치훅 도안': 'Latch hook-mønster', '퀼트 도안': 'Quiltemønster', '기타 모눈 도안': 'Annet skjema',
+    'PatternMaker JSON 불러오기': 'Importer PatternMaker-JSON', 'PatternMaker JSON 파일': 'PatternMaker-JSON-fil', '모눈 설정': 'Skjemainnstillinger', '가로 칸 비율': 'Cellebredde', '세로 칸 비율': 'Cellehøyde', '가로 눈금 방향': 'Kolonnenummerering', '세로 눈금 방향': 'Radenummerering', '왼쪽에서 오른쪽': 'Fra venstre til høyre', '오른쪽에서 왼쪽': 'Fra høyre til venstre', '위에서 아래': 'Ovenfra og ned', '아래에서 위': 'Nedenfra og opp', '눈금 표시': 'Vis linjaler', '눈금 간격': 'Linjalavstand', '강조선 간격': 'Avstand mellom fremhevede linjer', '배경 사진': 'Sporingsbilde', '배경 사진 제거': 'Fjern sporingsbilde', '1/2 스티치': 'Halvmaske', '1/4 스티치': 'Kvartmaske', '백스티치': 'Stikkesting', '가로 코 수': 'Masker på tvers', '세로 단 수': 'Rader', '호환 JSON 저장': 'Eksporter kompatibel JSON', '서술형 도안': 'Skriftlig oppskrift', '왕복뜨기': 'Frem og tilbake', '원형뜨기': 'Rundstrikk', '서술형 패턴': 'Skriftlig mønster', '현재 단 진행': 'Fremdrift for gjeldende rad', '이전 단': 'Forrige rad', '다음 단': 'Neste rad', '행 진행': 'Rad for rad', '코 진행': 'Maske for maske', '뜨기 진행 시작': 'Start strikkefremdrift', '진행 중지': 'Stopp fremdrift', '글자 도장': 'Tekststempel', '도장 문구': 'Stempeltekst', '모눈에 넣기': 'Sett inn i skjemaet', '영문 대문자와 숫자만 20자까지 입력할 수 있습니다.': 'Bruk opptil 20 store bokstaver og tall.', '색상 기호 사전': 'Farge- og symbolforklaring', '기호': 'Symbol', '기호 없음': 'Ingen symboler', '색상표': 'Fargepalett',
+  },
+  fi: {
+    '패턴 만들기': 'Luo kuvio', '사진으로 시작하기': 'Aloita valokuvasta', '사진을 색상 모눈으로 바꿔 편집합니다.': 'Muunna valokuva väriruudukoksi ja muokkaa sitä.', '사진에서 색상 픽셀을 찾지 못했습니다.': 'Valokuvassa ei ole näkyviä väripikseleitä.', '사진을 읽을 수 없습니다. 다른 이미지를 선택해 주세요.': 'Valokuvaa ei voitu lukea. Valitse toinen kuva.', '최대 색상 수': 'Värien enimmäismäärä', '사진을 모눈으로 바꾸는 중…': 'Muunnetaan valokuvaa ruudukoksi…', '사진 모눈 미리보기': 'Ruudukon esikatselu', '사진 선택': 'Valitse valokuva', '공예 유형': 'Käsityölaji', '십자수 도안': 'Ristipistokaavio', '보석십자수 도안': 'Timanttimaalauskaavio', '비즈 공예 도안': 'Silityshelmikaavio', '픽셀 마크라메 도안': 'Pikselimakrameekaavio', '래치훅 도안': 'Ryijykaavio', '퀼트 도안': 'Tikkauskaavio', '기타 모눈 도안': 'Muu ruudukko',
+    'PatternMaker JSON 불러오기': 'Tuo PatternMaker JSON', 'PatternMaker JSON 파일': 'PatternMaker JSON -tiedosto', '모눈 설정': 'Ruudukon asetukset', '가로 칸 비율': 'Solun leveys', '세로 칸 비율': 'Solun korkeus', '가로 눈금 방향': 'Sarakkeiden numerointi', '세로 눈금 방향': 'Rivien numerointi', '왼쪽에서 오른쪽': 'Vasemmalta oikealle', '오른쪽에서 왼쪽': 'Oikealta vasemmalle', '위에서 아래': 'Ylhäältä alas', '아래에서 위': 'Alhaalta ylös', '눈금 표시': 'Näytä viivaimet', '눈금 간격': 'Viivainväli', '강조선 간격': 'Korostusviivojen väli', '배경 사진': 'Jäljityskuva', '배경 사진 제거': 'Poista jäljityskuva', '1/2 스티치': 'Puolikas pisto', '1/4 스티치': 'Neljäsosapisto', '백스티치': 'Pistopisto', '가로 코 수': 'Silmukoita leveydellä', '세로 단 수': 'Kerrokset', '호환 JSON 저장': 'Vie yhteensopiva JSON', '서술형 도안': 'Kirjallinen ohje', '왕복뜨기': 'Tasona neulominen', '원형뜨기': 'Suljettu neule', '서술형 패턴': 'Kirjallinen ohje', '현재 단 진행': 'Nykyisen kerroksen eteneminen', '이전 단': 'Edellinen kerros', '다음 단': 'Seuraava kerros', '행 진행': 'Kerros kerrallaan', '코 진행': 'Silmukka kerrallaan', '뜨기 진행 시작': 'Aloita neulomisen seuranta', '진행 중지': 'Lopeta seuranta', '글자 도장': 'Tekstileimasin', '도장 문구': 'Leimasimen teksti', '모눈에 넣기': 'Lisää ruudukkoon', '영문 대문자와 숫자만 20자까지 입력할 수 있습니다.': 'Käytä enintään 20 isoa englanninkielistä kirjainta ja numeroa.', '색상 기호 사전': 'Väri- ja symboliavain', '기호': 'Symboli', '기호 없음': 'Ei symbolia', '색상표': 'Väripaletti',
+  },
+}
+Object.assign(specializedTranslations.en, patternTranslations.en)
+Object.assign(specializedTranslations.ja, patternTranslations.ja)
+Object.assign(specializedTranslations.de, patternTranslations.de)
+Object.assign(specializedTranslations.da, patternTranslations.da)
+Object.assign(specializedTranslations.nb, patternTranslations.nb)
+Object.assign(specializedTranslations.fi, patternTranslations.fi)
+
+const patternEditorTranslations: Record<'en' | 'ja' | 'de' | 'da' | 'nb' | 'fi', Partial<Record<LocaleKey, string>>> = {
+  en: { '단 {row}': 'Row {row}', 'TXT 저장': 'Save TXT', 'DMC 번호': 'DMC number', 'DMC 번호를 입력하세요.': 'Enter a DMC number or name.', '선택 색상에 DMC 번호 적용': 'Apply DMC number to selected color', 'DMC 색상표': 'DMC color chart', '색상표에서 고른 실의 번호를 선택한 색에 기록합니다.': 'Record the number of the thread selected from your shade card for this color.', '화면 색은 참고용입니다. 실제 실 색상과 다를 수 있습니다.': 'Screen colors are approximate and may differ from the actual thread.', '색상 팔레트가 가득 찼습니다. 기존 색을 선택하거나 사용하지 않는 색을 바꿔 주세요.': 'The palette is full. Select an existing color or replace an unused one.', '호환되지 않는 기호는 PatternMaker JSON으로 내보낼 수 없습니다.': 'Patterns with unsupported symbols cannot be exported as PatternMaker JSON.', 'JSON 파일 형식 또는 차트 데이터가 올바르지 않습니다.': 'The JSON file or chart data is invalid.' },
+  ja: { '단 {row}': '{row}段', 'TXT 저장': 'TXTを保存', 'DMC 번호': 'DMC番号', 'DMC 번호를 입력하세요.': 'DMC番号または色名を入力してください。', '선택 색상에 DMC 번호 적용': '選択色にDMC番号を設定', 'DMC 색상표': 'DMC色見本', '색상표에서 고른 실의 번호를 선택한 색에 기록합니다.': '色見本で選んだ糸の番号を、この色に記録します。', '화면 색은 참고용입니다. 실제 실 색상과 다를 수 있습니다.': '画面の色は目安です。実際の糸色とは異なる場合があります。', '색상 팔레트가 가득 찼습니다. 기존 색을 선택하거나 사용하지 않는 색을 바꿔 주세요.': 'パレットがいっぱいです。既存の色を選ぶか、使っていない色を置き換えてください。', '호환되지 않는 기호는 PatternMaker JSON으로 내보낼 수 없습니다.': '未対応の記号を含む図案はPatternMaker JSONに書き出せません。', 'JSON 파일 형식 또는 차트 데이터가 올바르지 않습니다.': 'JSONファイルまたはチャートデータが正しくありません。' },
+  de: { '단 {row}': 'Reihe {row}', 'TXT 저장': 'TXT speichern', 'DMC 번호': 'DMC-Nummer', 'DMC 번호를 입력하세요.': 'DMC-Nummer oder Farbname eingeben.', '선택 색상에 DMC 번호 적용': 'DMC-Nummer auf ausgewählte Farbe anwenden', 'DMC 색상표': 'DMC-Farbkarte', '색상표에서 고른 실의 번호를 선택한 색에 기록합니다.': 'Tragen Sie die Nummer des gewählten Garns von Ihrer Farbkarte für diese Farbe ein.', '화면 색은 참고용입니다. 실제 실 색상과 다를 수 있습니다.': 'Bildschirmfarben sind Richtwerte und können vom echten Garn abweichen.', '색상 팔레트가 가득 찼습니다. 기존 색을 선택하거나 사용하지 않는 색을 바꿔 주세요.': 'Die Palette ist voll. Wählen Sie eine vorhandene Farbe oder ersetzen Sie eine ungenutzte Farbe.', '호환되지 않는 기호는 PatternMaker JSON으로 내보낼 수 없습니다.': 'Muster mit nicht unterstützten Symbolen lassen sich nicht als PatternMaker-JSON exportieren.', 'JSON 파일 형식 또는 차트 데이터가 올바르지 않습니다.': 'Die JSON-Datei oder die Diagrammdaten sind ungültig.' },
+  da: { '단 {row}': 'Række {row}', 'TXT 저장': 'Gem TXT', 'DMC 번호': 'DMC-nummer', 'DMC 번호를 입력하세요.': 'Indtast et DMC-nummer eller farvenavn.', '선택 색상에 DMC 번호 적용': 'Anvend DMC-nummer på valgt farve', 'DMC 색상표': 'DMC-farvekort', '색상표에서 고른 실의 번호를 선택한 색에 기록합니다.': 'Registrér nummeret fra farvekortet for den valgte farve.', '화면 색은 참고용입니다. 실제 실 색상과 다를 수 있습니다.': 'Skærmfarver er omtrentlige og kan afvige fra den faktiske trådfarve.', '색상 팔레트가 가득 찼습니다. 기존 색을 선택하거나 사용하지 않는 색을 바꿔 주세요.': 'Paletten er fuld. Vælg en eksisterende farve, eller erstat en ubrugt farve.', '호환되지 않는 기호는 PatternMaker JSON으로 내보낼 수 없습니다.': 'Mønstre med ikke-understøttede symboler kan ikke eksporteres som PatternMaker-JSON.', 'JSON 파일 형식 또는 차트 데이터가 올바르지 않습니다.': 'JSON-filen eller skemadataene er ugyldige.' },
+  nb: { '단 {row}': 'Rad {row}', 'TXT 저장': 'Lagre TXT', 'DMC 번호': 'DMC-nummer', 'DMC 번호를 입력하세요.': 'Skriv inn et DMC-nummer eller fargenavn.', '선택 색상에 DMC 번호 적용': 'Bruk DMC-nummer på valgt farge', 'DMC 색상표': 'DMC-fargekart', '색상표에서 고른 실의 번호를 선택한 색에 기록합니다.': 'Registrer nummeret fra fargekartet på den valgte fargen.', '화면 색은 참고용입니다. 실제 실 색상과 다를 수 있습니다.': 'Skjermfarger er omtrentlige og kan avvike fra den faktiske trådfargen.', '색상 팔레트가 가득 찼습니다. 기존 색을 선택하거나 사용하지 않는 색을 바꿔 주세요.': 'Paletten er full. Velg en eksisterende farge eller erstatt en ubrukt farge.', '호환되지 않는 기호는 PatternMaker JSON으로 내보낼 수 없습니다.': 'Mønstre med symboler som ikke støttes, kan ikke eksporteres som PatternMaker-JSON.', 'JSON 파일 형식 또는 차트 데이터가 올바르지 않습니다.': 'JSON-filen eller diagramdataene er ugyldige.' },
+  fi: { '단 {row}': 'Kerros {row}', 'TXT 저장': 'Tallenna TXT', 'DMC 번호': 'DMC-numero', 'DMC 번호를 입력하세요.': 'Anna DMC-numero tai värin nimi.', '선택 색상에 DMC 번호 적용': 'Käytä DMC-numeroa valittuun väriin', 'DMC 색상표': 'DMC-värikartta', '색상표에서 고른 실의 번호를 선택한 색에 기록합니다.': 'Merkitse valitun värin kohdalle lankakortista valitsemasi numero.', '화면 색은 참고용입니다. 실제 실 색상과 다를 수 있습니다.': 'Näytön värit ovat suuntaa antavia ja voivat erota oikeasta langasta.', '색상 팔레트가 가득 찼습니다. 기존 색을 선택하거나 사용하지 않는 색을 바꿔 주세요.': 'Paletti on täynnä. Valitse aiempi väri tai korvaa käyttämätön väri.', '호환되지 않는 기호는 PatternMaker JSON으로 내보낼 수 없습니다.': 'Kaaviota, jossa on ei-tuettuja symboleja, ei voi viedä PatternMaker JSON -muodossa.', 'JSON 파일 형식 또는 차트 데이터가 올바르지 않습니다.': 'JSON-tiedosto tai kaavion tiedot ovat virheellisiä.' },
+}
+Object.assign(specializedTranslations.en, patternEditorTranslations.en)
+Object.assign(specializedTranslations.ja, patternEditorTranslations.ja)
+Object.assign(specializedTranslations.de, patternEditorTranslations.de)
+Object.assign(specializedTranslations.da, patternEditorTranslations.da)
+Object.assign(specializedTranslations.nb, patternEditorTranslations.nb)
+Object.assign(specializedTranslations.fi, patternEditorTranslations.fi)
 
 const gaugeResultTranslations: Record<'en' | 'ja' | 'de' | 'da' | 'nb' | 'fi', Partial<Record<LocaleKey, string>>> = {
   en: { '코 줍기 비율': 'Pick-up Ratio', '{rows}단당 {stitches}코': '{stitches} sts / {rows} rows', '약 {value}': 'About {value}', '코·단 비율': 'Stitch-to-row ratio', '세탁 후 변화': 'Change after washing', '수축': 'shrinkage', '늘어남': 'growth', '변화 없음': 'no change', '수축률은 게이지 변화 기준의 환산값입니다.': 'Calculated from the change in gauge density.', '게이지 결과 이미지': 'Gauge result images', '게이지 결과 이미지 미리보기': 'Gauge result image preview' },

@@ -1,5 +1,7 @@
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist'
-import { getDocument, getPhotoPage } from './storage'
+import { openPdf } from './pdf'
+import { documentPdfPageCount, getDocument, getPhotoPage } from './storage'
+import type { DocumentRecord, PhotoPageRecord } from './types'
 
 type PhotoViewport = {
   width: number
@@ -33,17 +35,8 @@ function imageFromBlob(blob: Blob) {
   })
 }
 
-export async function openPhotoDocument(documentId: string) {
-  const record = await getDocument(documentId)
-  if (!record || record.kind !== 'photos') throw new Error('사진 폴더를 찾을 수 없습니다.')
-  let closed = false
-  const documentProxy = {
-    numPages: record.pageCount,
-    getPage: async (pageNumber: number) => {
-      if (closed) throw new Error('사진 폴더가 닫혔습니다.')
-      if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > record.pageCount) throw new Error('사진 페이지를 찾을 수 없습니다.')
-      const photo = await getPhotoPage(documentId, pageNumber)
-      if (!photo) throw new Error(pageNumber + '페이지 사진을 찾을 수 없습니다.')
+/** 저장된 사진 한 장을 pdf.js 페이지처럼 렌더할 수 있는 객체로 감싼다. */
+function photoPageProxy(photo: PhotoPageRecord, pageNumber: number) {
       const pageProxy = {
         pageNumber,
         rotate: 0,
@@ -89,6 +82,24 @@ export async function openPhotoDocument(documentId: string) {
         },
       }
       return pageProxy as unknown as PDFPageProxy
+}
+
+async function loadPhotoPage(documentId: string, pageNumber: number) {
+  const photo = await getPhotoPage(documentId, pageNumber)
+  if (!photo) throw new Error(pageNumber + '페이지 사진을 찾을 수 없습니다.')
+  return photoPageProxy(photo, pageNumber)
+}
+
+export async function openPhotoDocument(documentId: string) {
+  const record = await getDocument(documentId)
+  if (!record || record.kind !== 'photos') throw new Error('사진 폴더를 찾을 수 없습니다.')
+  let closed = false
+  const documentProxy = {
+    numPages: record.pageCount,
+    getPage: async (pageNumber: number) => {
+      if (closed) throw new Error('사진 폴더가 닫혔습니다.')
+      if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > record.pageCount) throw new Error('사진 페이지를 찾을 수 없습니다.')
+      return loadPhotoPage(documentId, pageNumber)
     },
     cleanup: () => undefined,
     destroy: async () => { closed = true },
@@ -97,4 +108,35 @@ export async function openPhotoDocument(documentId: string) {
     document: documentProxy as unknown as PDFDocumentProxy,
     dispose: async () => { closed = true },
   }
+}
+
+export type DocumentPagesRecord = Pick<DocumentRecord, 'id' | 'kind' | 'pdf' | 'pageCount' | 'pdfPageCount'>
+
+/**
+ * 문서의 모든 페이지를 하나의 pdf.js 문서처럼 연다.
+ * 사진 폴더는 사진 페이지만, PDF 문서는 앞쪽 PDF 페이지 뒤에 덧붙인 사진 페이지를 이어서 보여 준다.
+ */
+export async function openDocumentPages(record: DocumentPagesRecord): Promise<{ document: PDFDocumentProxy; dispose: () => Promise<void> }> {
+  if (record.kind === 'photos') return openPhotoDocument(record.id)
+  if (!record.pdf) throw new Error('PDF 자료를 찾을 수 없습니다.')
+  const opened = await openPdf(record.pdf)
+  const pdfPages = Math.min(documentPdfPageCount(record), opened.document.numPages)
+  const total = record.pageCount
+  if (total <= pdfPages) return opened
+  let closed = false
+  const getPage = async (pageNumber: number) => {
+    if (closed) throw new Error('문서가 닫혔습니다.')
+    if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > total) throw new Error('페이지를 찾을 수 없습니다.')
+    return pageNumber <= pdfPages ? opened.document.getPage(pageNumber) : loadPhotoPage(record.id, pageNumber)
+  }
+  // 페이지 수와 페이지 읽기만 바꾸고 나머지(정리·링크 대상 등)는 원래 PDF 문서에 맡긴다.
+  const document = new Proxy(opened.document, {
+    get(target, property) {
+      if (property === 'numPages') return total
+      if (property === 'getPage') return getPage
+      const value = Reflect.get(target, property, target) as unknown
+      return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value
+    },
+  })
+  return { document, dispose: async () => { closed = true; await opened.dispose() } }
 }

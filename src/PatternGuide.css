@@ -1,0 +1,593 @@
+/*
+ * 도안 지시 바·시트.
+ * 바: Viewer 작업 도구 기준(내부 16px·행 12px, 섹션 14/600, 본문 13, 설명 12). 현재 단 지시는 읽기 쉽게 16/500.
+ * 시트: 일반 패널 기준(내부 24px, 섹션 제목 18/700, 항목명 16/600, 본문·입력 16/400, 보조 설명 14/400).
+ */
+.pattern-guide-bar {
+  position: relative;
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-divider);
+  color: var(--color-text);
+  font-size: 13px;
+  letter-spacing: -0.2px;
+}
+
+.pattern-guide-bar.compact {
+  padding-block: var(--space-1);
+}
+
+.pattern-guide-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.pattern-guide-part {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(360px, 50%);
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--control-radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pattern-guide-part:focus-visible {
+  border-color: var(--color-primary);
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.pattern-guide-position {
+  flex: 1 1 auto;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.pattern-guide-icon {
+  min-width: var(--control-height);
+  min-height: var(--control-height);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pattern-guide-icon:hover,
+.pattern-guide-icon[aria-expanded="true"] {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.pattern-guide-icon:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.pattern-guide-now {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--control-radius);
+}
+
+.pattern-guide-now.exact {
+  background: var(--color-primary-soft);
+}
+
+.pattern-guide-now p {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.pattern-guide-now p + p {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-divider);
+}
+
+.pattern-guide-now .muted {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.pattern-guide-now svg {
+  flex: 0 0 auto;
+  align-self: center;
+  color: var(--color-primary);
+}
+
+.pattern-guide-now .clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.pattern-guide-bar.compact .pattern-guide-now .clamp {
+  -webkit-line-clamp: 1;
+}
+
+.pattern-guide-side {
+  flex: 0 0 auto;
+  align-self: center;
+  padding: 2px var(--space-2);
+  border-radius: var(--badge-radius);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.pattern-guide-now.exact .pattern-guide-side {
+  background: var(--color-surface);
+}
+
+.pattern-guide-next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-top: 1px solid var(--color-divider);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pattern-guide-next span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pattern-guide-next[aria-expanded="true"] span {
+  white-space: normal;
+}
+
+.pattern-guide-next-part {
+  min-height: var(--control-height);
+  margin-left: var(--space-2);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--control-radius);
+  background: var(--color-primary);
+  color: var(--color-primary-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pattern-guide-list {
+  position: absolute;
+  inset: auto var(--space-4) calc(100% + var(--space-2)) var(--space-4);
+  z-index: 30;
+  max-height: min(60vh, 520px);
+  overflow: auto;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--panel-radius);
+  box-shadow: 0 12px 32px rgb(17 24 39 / 12%);
+}
+
+.pattern-guide-list header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.pattern-guide-list h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.pattern-guide-note {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.pattern-guide-list ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pattern-guide-list li + li {
+  border-top: 1px solid var(--color-divider);
+}
+
+.pattern-guide-list li button {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  width: 100%;
+  min-height: var(--control-height);
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pattern-guide-list li b {
+  flex: 0 0 auto;
+  min-width: 56px;
+  font-weight: 600;
+}
+
+.pattern-guide-list li.active button {
+  background: var(--color-primary-soft);
+}
+
+.pattern-guide-list li.done button {
+  color: var(--color-text-muted);
+}
+
+/* 시트 */
+.pattern-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  /* 카운터 관리 팝오버(9999) 위에 표시한다. */
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: rgb(17 24 39 / 32%);
+}
+
+.pattern-sheet {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  width: min(640px, 100%);
+  max-height: min(88dvh, 760px);
+  background: var(--color-surface);
+  border-radius: var(--panel-radius);
+  box-shadow: 0 20px 48px rgb(17 24 39 / 18%);
+  color: var(--color-text);
+  letter-spacing: -0.2px;
+  outline: none;
+}
+
+.pattern-sheet > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.pattern-sheet h2 {
+  margin: 0;
+  font-size: var(--font-section);
+  font-weight: 700;
+}
+
+.pattern-sheet-body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  overflow: auto;
+  font-size: 16px;
+}
+
+.pattern-sheet-description,
+.pattern-sheet-meta {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-description);
+  line-height: 1.5;
+}
+
+.pattern-sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+}
+
+.pattern-sheet-actions.vertical {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.pattern-sheet-actions button,
+.pattern-sheet-sizes button,
+.pattern-sheet-progress button {
+  min-height: var(--control-height);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pattern-sheet-actions button:hover,
+.pattern-sheet-progress button:hover {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.pattern-sheet-actions button.primary {
+  background: var(--color-primary);
+  color: var(--color-primary-text);
+}
+
+.pattern-sheet-actions button.primary:hover {
+  background: var(--color-primary-hover);
+  color: var(--color-primary-text);
+}
+
+.pattern-sheet-actions button.danger {
+  margin-right: auto;
+  color: var(--color-danger);
+}
+
+.pattern-sheet-actions button.danger:hover {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.pattern-sheet-actions button:disabled,
+.pattern-sheet-sizes button:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.pattern-sheet-sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.pattern-sheet-sizes button {
+  min-width: 64px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.pattern-sheet-sizes button:hover {
+  background: var(--color-primary);
+  color: var(--color-primary-text);
+}
+
+.pattern-sheet-progress {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+
+.pattern-sheet-progress p {
+  margin: 0;
+  font-size: 16px;
+}
+
+.pattern-sheet-progress progress {
+  width: 100%;
+  accent-color: var(--color-primary);
+}
+
+.pattern-sheet-summary,
+.pattern-sheet-warnings {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pattern-sheet-summary {
+  border-block: 1px solid var(--color-divider);
+}
+
+.pattern-sheet-summary li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) 0;
+}
+
+.pattern-sheet-summary li + li {
+  border-top: 1px solid var(--color-divider);
+}
+
+.pattern-sheet-summary b {
+  font-size: var(--font-label);
+  font-weight: 600;
+}
+
+.pattern-sheet-summary span {
+  color: var(--color-text-secondary);
+  font-size: var(--font-description);
+  white-space: nowrap;
+}
+
+.pattern-sheet-warnings {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.pattern-sheet-warnings li {
+  color: var(--color-warning);
+  font-size: var(--font-description);
+  line-height: 1.5;
+}
+
+.pattern-sheet-field {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--font-description);
+}
+
+.pattern-sheet-field select {
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--control-radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.pattern-sheet-text {
+  width: 100%;
+  min-height: 280px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--control-radius);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.6;
+  resize: vertical;
+  user-select: text;
+}
+
+.pattern-sheet-text:focus-visible,
+.pattern-sheet-field select:focus-visible {
+  border-color: var(--color-primary);
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.pattern-sheet-message {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--font-description);
+}
+
+@media (max-width: 600px) {
+  .pattern-sheet-backdrop {
+    place-items: end stretch;
+    padding: 0;
+  }
+
+  .pattern-sheet {
+    width: 100%;
+    max-height: 92dvh;
+    border-radius: var(--panel-radius) var(--panel-radius) 0 0;
+  }
+
+  .pattern-sheet > header {
+    padding-left: var(--space-4);
+  }
+
+  .pattern-sheet-body {
+    padding: var(--space-4);
+  }
+
+  /* 모바일은 도안 무대를 넓게: 첫 지시만 보이고 나머지는 펼쳤을 때 표시한다. */
+  .pattern-guide-bar {
+    gap: 0;
+    padding: var(--space-1) var(--space-2);
+  }
+
+  .pattern-guide-now {
+    padding: 6px 10px;
+  }
+
+  .pattern-guide-bar:not(.expanded) .pattern-guide-now p + p {
+    display: none;
+  }
+
+  .pattern-guide-part {
+    max-width: 60%;
+  }
+}
+
+/* 카운터 관리 팝오버 진입점: .75 배율 보정 변수(--tool-font-*)를 사용한다. */
+.counter-pattern-guide-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.counter-pattern-guide-entry h3 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--tool-font-14, 14px);
+  font-weight: 600;
+}
+
+.counter-pattern-guide-entry p {
+  margin: 4px 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--tool-font-12, 12px);
+}
+
+.counter-pattern-guide-entry button {
+  flex: 0 0 auto;
+  min-width: var(--tool-control-size, 44px);
+  min-height: var(--tool-control-size, 44px);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--control-radius);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-size: var(--tool-font-13, 13px);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.counter-pattern-guide-entry button:disabled {
+  opacity: .5;
+  cursor: default;
+}

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -53,7 +53,8 @@ for (const [name, color] of Object.entries(expected)) {
 for (const [name, value] of Object.entries({
   'space-1': '4px', 'space-2': '8px', 'space-3': '12px', 'space-4': '16px', 'space-5': '24px',
   'control-height': '44px', 'control-radius': '10px', 'panel-radius': '16px', 'badge-radius': '8px',
-  'font-title': '24px', 'font-section': '18px', 'font-label': '16px', 'font-description': '14px',
+  'font-display': '32px', 'font-title': '24px', 'font-section': '18px', 'font-label': '16px', 'font-body': '16px',
+  'font-control': '14px', 'font-description': '14px', 'font-meta': '13px', 'font-micro': '12px',
   'icon-size': '20px', 'icon-stroke': '1.75',
 })) {
   if (!css.includes(`--${name}: ${value};`)) errors.push(`src/index.css is missing ${name} token ${value}`)
@@ -68,6 +69,15 @@ const legacyColors = /#(?:2673e8|815b52|8266c2|df8545|ed3f8a)\b/i
 for (const sourceFile of ['src/index.css', 'src/App.css', 'src/AppDesignSystem.css', 'src/Home.css', 'src/Chart.css', 'src/ChartEditor.tsx', 'src/Viewer.tsx', 'src/smartCounter.ts']) {
   const content = readFileSync(path.join(projectRoot, sourceFile), 'utf8')
   if (legacyColors.test(content)) errors.push(`${sourceFile} still contains a retired core UI color`)
+}
+
+// 앱 UI 글자는 12px 미만으로 지정하지 않는다(0은 숨김 처리용으로 허용).
+for (const sourceFile of readdirSync(path.join(projectRoot, 'src')).filter((name) => name.endsWith('.css'))) {
+  const content = readFileSync(path.join(projectRoot, 'src', sourceFile), 'utf8')
+  for (const match of content.matchAll(/font-size:\s*(\d+(?:\.\d+)?)px/g)) {
+    const size = Number(match[1])
+    if (size > 0 && size < 12) errors.push(`src/${sourceFile} sets font-size ${match[1]}px; the minimum UI text size is 12px`)
+  }
 }
 
 const functionalColors = tokens.split('export const FUNCTIONAL_COLOR_PRESETS =')[1]?.split('export const ANNOTATION_COLOR_PRESETS =')[0] ?? ''

@@ -1,15 +1,17 @@
 
 
 /* Shared reference system: quiet surfaces, divided rows and connected steppers. */
-.primary-button, .secondary-button, .danger-button { gap: 8px; font-size: 16px; box-shadow: none; }
+.primary-button, .secondary-button, .danger-button { gap: 8px; font-size: var(--font-control); font-weight: 600; box-shadow: none; }
 .primary-button { color: var(--color-primary-text); }
-.welcome-row h1, .modal-heading h2 { min-width: 0; overflow-wrap: anywhere; font-size: var(--font-title); font-weight: 700; }
+.welcome-row h1 { min-width: 0; overflow-wrap: anywhere; font-size: var(--font-title); font-weight: 700; }
+.modal-heading h2 { min-width: 0; overflow-wrap: anywhere; font-size: var(--font-section); font-weight: 700; }
 .welcome-copy, .modal-copy, .settings-copy p { font-size: var(--font-description); }
 .search-box, .workspace-language-select { gap: 8px; border-radius: var(--control-radius); }
-.search-box input, .workspace-language-select select, .modal-form input { font-size: 16px; }
+.search-box input, .modal-form input { font-size: var(--font-body); }
+.workspace-language-select select { font-size: var(--font-control); }
 .modal-card { border: 1px solid var(--color-border); border-radius: var(--panel-radius); box-shadow: 0 8px 24px rgba(17,24,39,.10); }
 .modal-heading, .modal-form, .settings-copy { padding: 24px; }
-.modal-form label { color: var(--color-text-secondary); font-size: 16px; }
+.modal-form label { color: var(--color-text-secondary); font-size: var(--font-control); font-weight: 600; }
 .modal-actions { gap: 8px; margin-top: 24px; }
 .text-button.report-inspector-done { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; border: 0; border-radius: var(--control-radius); color: var(--color-primary-text); background: var(--color-primary); font-size: 16px; font-weight: 600; }
 .text-button.report-inspector-done:hover:not(:disabled) { background: var(--color-primary-hover); }
@@ -126,7 +128,7 @@
 }
 
 /* Tool surfaces share compact type and borderless actions throughout the app. */
-.viewer-shell:not(.report-mode) .viewer-mini-counter-row span, .viewer-shell:not(.report-mode) .viewer-mini-counter-row small { font-size: 11px; }
+.viewer-shell:not(.report-mode) .viewer-mini-counter-row span, .viewer-shell:not(.report-mode) .viewer-mini-counter-row small { font-size: 12px; }
 .viewer-shell:not(.report-mode) .viewer-mini-counter-step-group > .viewer-mini-counter-step,
 .viewer-shell:not(.report-mode) .viewer-mini-counter-step-group .viewer-mini-counter-row,
 .viewer-shell:not(.report-mode) .viewer-mini-counter-step-group .viewer-mini-counter-row-input { height: 44px; }
@@ -878,4 +880,10 @@
   .counter-schedule-preview,
   .thumbnail-group-children,
   .guide-focus-settings[open] > :not(summary) { animation: none; }
+}
+
+/* 모바일 대화상자: 가운데 카드 대신 화면 폭 하단 시트로 표시한다. */
+@media (max-width: 600px) {
+  .modal-backdrop { place-items: end center; padding: 0; }
+  .modal-backdrop > .modal-card { width: 100%; max-width: 100%; max-height: min(88dvh, 760px); border-right: 0; border-bottom: 0; border-left: 0; border-radius: var(--panel-radius) var(--panel-radius) 0 0; padding-bottom: env(safe-area-inset-bottom); }
 }

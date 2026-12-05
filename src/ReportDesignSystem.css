@@ -267,7 +267,7 @@
 .knitting-report-editor .gauge-calculator-apply { min-height: 44px; }
 .knitting-report-editor .gauge-calculator-error { margin: -4px 0 0; color: var(--color-danger); font-size: 12px; line-height: 1.45; }
 .knitting-report-editor .gauge-calculator-result { min-width: 0; display: grid; align-content: start; gap: 10px; padding-left: 24px; border-left: 1px solid var(--color-divider); }
-.knitting-report-editor .gauge-calculator-result h3 { margin: 0; color: var(--color-text); font-size: 14px; font-weight: 600; }
+.knitting-report-editor .gauge-calculator-result h3 { margin: 0; color: var(--color-text); font-size: var(--font-label); font-weight: 600; }
 .knitting-report-editor .gauge-calculator-result > p { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--color-divider); color: var(--color-text-secondary); font-size: 13px; }
 .knitting-report-editor .gauge-calculator-result > p strong { color: var(--color-primary); font-size: 20px; font-weight: 700; white-space: nowrap; }
 .knitting-report-editor .gauge-calculator-result > p strong small { color: var(--color-text-muted); font-size: 12px; font-weight: 500; }
@@ -374,23 +374,23 @@ body:has(.knitting-report-editor) .pwa-dismiss-button:focus-visible { outline: 3
 .knitting-report-editor .report-gauge-item-header { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
 .knitting-report-editor .report-gauge-pattern { min-width: 0; }
 .knitting-report-editor .report-gauge-results { min-width: 0; display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--color-divider); border-bottom: 1px solid var(--color-divider); }
-.knitting-report-editor .report-gauge-results-heading { margin: 0; color: var(--color-text); font-size: 14px; font-weight: 600; }
+.knitting-report-editor .report-gauge-results-heading { margin: 0; color: var(--color-text); font-size: var(--font-label); font-weight: 600; }
 .knitting-report-editor .report-gauge-results-sides { min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .knitting-report-editor .report-gauge-result-side { min-width: 0; overflow: hidden; border: 1px solid var(--color-border); border-radius: 0; background: var(--color-surface); }
 .knitting-report-editor .report-gauge-result-side.after { border-color: var(--color-border); }
-.knitting-report-editor .report-gauge-result-side > h4 { margin: 0; padding: 8px 12px; color: var(--color-text-secondary); background: var(--color-surface-subtle); font-size: 13px; font-weight: 600; }
+.knitting-report-editor .report-gauge-result-side > h4 { margin: 0; padding: 8px 12px; color: var(--color-text-secondary); background: var(--color-surface-subtle); font-size: var(--font-control); font-weight: 600; }
 .knitting-report-editor .report-gauge-result-side.after > h4 { color: var(--color-primary); background: var(--color-primary-soft); }
 .knitting-report-editor .report-gauge-result-metrics { min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .knitting-report-editor .report-gauge-result-metric { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--color-divider); }
 .knitting-report-editor .report-gauge-result-metric:nth-child(even) { border-left: 1px solid var(--color-divider); }
-.knitting-report-editor .report-gauge-result-metric > span { min-width: 0; color: var(--color-text-secondary); font-size: 12px; }
-.knitting-report-editor .report-gauge-result-metric > strong { color: var(--color-primary); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.knitting-report-editor .report-gauge-result-metric > span { min-width: 0; color: var(--color-text-secondary); font-size: var(--font-meta); }
+.knitting-report-editor .report-gauge-result-metric > strong { color: var(--color-primary); font-size: var(--font-control); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .knitting-report-editor .report-gauge-wash-change { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px; border-radius: 10px; color: var(--color-text-secondary); background: var(--color-primary-soft); font-size: 13px; }
 .knitting-report-editor .report-gauge-wash-change > strong { color: var(--color-text); }
 .knitting-report-editor .report-gauge-wash-change b { margin-left: 5px; color: var(--color-primary); font-size: 14px; }
-.knitting-report-editor .report-gauge-wash-change small { margin-left: auto; color: var(--color-text-muted); font-size: 11px; }
+.knitting-report-editor .report-gauge-wash-change small { margin-left: auto; color: var(--color-text-muted); font-size: 13px; }
 .knitting-report-editor .report-gauge-add { justify-self: start; margin-left: -9px; }
-.knitting-report-editor .report-measurements-heading h3 { margin: 0; color: var(--color-text); font-size: 14px; }
+.knitting-report-editor .report-measurements-heading h3 { margin: 0; color: var(--color-text); font-size: var(--font-label); }
 .knitting-report-editor .report-measurements-heading { display: flex; align-items: baseline; gap: 8px; margin: 17px 0 10px; }
 .knitting-report-editor .report-measurements-heading small { color: var(--color-text-muted); font-size: 14px; }
 .knitting-report-editor .report-measurement-editor { min-width: 0; }
@@ -599,7 +599,7 @@ body:has(.knitting-report-editor) .pwa-dismiss-button:focus-visible { outline: 3
 .worktime-record-day-detail > .report-worktime-save:disabled { opacity: .5; cursor: wait; }
 .worktime-record-error { margin: 0; color: var(--color-danger); font-size: 14px; }
 .worktime-record-list-heading { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.worktime-record-list-heading h3 { min-width: 0; margin: 0; color: var(--color-text); font-size: 14px; }
+.worktime-record-list-heading h3 { min-width: 0; margin: 0; color: var(--color-text); font-size: var(--font-label); }
 .worktime-record-list-heading > button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 0 8px; border: 1px solid var(--color-border); border-radius: 10px; color: var(--color-primary); background: var(--color-surface); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
 .worktime-record-list-heading > button:disabled { opacity: .5; cursor: wait; }
 .worktime-record-days { min-width: 0; display: grid; padding: 0; margin: 0; list-style: none; }
@@ -735,7 +735,7 @@ body:has(.knitting-report-editor) .pwa-dismiss-button:focus-visible { outline: 3
 .report-worktime-dialog textarea { font-size: 16px; border-radius: 10px; }
 .knitting-report-editor .report-detail-header h2,
 .knitting-report-editor .report-measurement-dialog-header h2,
-.report-worktime-dialog-header h2 { font-size: 24px; font-weight: 700; }
+.report-worktime-dialog-header h2 { font-size: var(--font-section); font-weight: 700; }
 .knitting-report-editor .report-overview-section h2,
 .knitting-report-editor .report-personal-section h2,
 .knitting-report-editor .report-photo-section h2,
@@ -835,7 +835,7 @@ body:has(.knitting-report-editor) .pwa-dismiss-button:focus-visible { outline: 3
 /* Flat report editing surface: keep structure, remove decorative card layers. */
 .knitting-report-editor {
   font-family: "Pretendard", "Noto Sans KR", "Segoe UI", system-ui, sans-serif;
-  font-size: 13px;
+  font-size: var(--font-control);
   letter-spacing: -.2px;
 }
 .knitting-report-editor :is(.report-appbar, .report-workspace, .report-navigation, .report-scroll, .knitting-report-content, .report-cover-card, .report-form-main, .report-form-card, .report-yarn-needle-grid, .report-inspector, .report-bottom-actions) { background: #fff; box-shadow: none; }
@@ -847,8 +847,8 @@ body:has(.knitting-report-editor) .pwa-dismiss-button:focus-visible { outline: 3
 .knitting-report-editor .report-cover-copy { gap: 12px; padding: 16px 20px; }
 .knitting-report-editor .report-cover-eyebrow,
 .knitting-report-editor .report-cover-dates,
-.knitting-report-editor .report-save-indicator { font-size: 12px; }
-.knitting-report-editor .report-cover-copy .report-title-row h1 { font-size: 16px; font-weight: 600; letter-spacing: -.2px; }
+.knitting-report-editor .report-save-indicator { font-size: var(--font-meta); }
+.knitting-report-editor .report-cover-copy .report-title-row h1 { font-size: var(--font-title); font-weight: 700; letter-spacing: -.4px; }
 .knitting-report-editor .report-cover-fields { gap: 12px; }
 .knitting-report-editor .report-form-main { gap: 24px; }
 .knitting-report-editor .report-yarn-needle-grid { gap: 24px; }
@@ -856,10 +856,10 @@ body:has(.knitting-report-editor) .pwa-dismiss-button:focus-visible { outline: 3
 .knitting-report-editor .report-form-card > header { min-height: 36px; margin-bottom: 12px; }
 .knitting-report-editor .report-form-card h2,
 .knitting-report-editor .report-detail-subheading h3,
-.knitting-report-editor .report-subheading h3 { font-size: 14px; font-weight: 600; letter-spacing: -.2px; }
+.knitting-report-editor .report-subheading h3 { font-size: var(--font-label); font-weight: 600; letter-spacing: -.2px; }
+.knitting-report-editor .report-form-card h2 { font-size: var(--font-section); font-weight: 700; }
 .knitting-report-editor .report-form-card > header p,
 .knitting-report-editor .report-form-card > header > small,
-.knitting-report-editor .report-field,
 .knitting-report-editor .report-detail-hint,
 .knitting-report-editor .report-field-hint,
 .knitting-report-editor .report-empty-hint,
@@ -867,7 +867,8 @@ body:has(.knitting-report-editor) .pwa-dismiss-button:focus-visible { outline: 3
 .knitting-report-editor .report-measurement-empty,
 .knitting-report-editor .report-measurements-heading small,
 .knitting-report-editor .report-share-note,
-.knitting-report-editor .report-page-text-results li small { font-size: 12px; }
+.knitting-report-editor .report-page-text-results li small { font-size: var(--font-meta); }
+.knitting-report-editor .report-field { font-size: var(--font-control); font-weight: 600; }
 .knitting-report-editor .report-entry-title,
 .knitting-report-editor .report-entry-title strong,
 .knitting-report-editor .report-measurement-label-display,
@@ -875,7 +876,7 @@ body:has(.knitting-report-editor) .pwa-dismiss-button:focus-visible { outline: 3
 .knitting-report-editor .report-add-button,
 .knitting-report-editor .report-nav-list button,
 .knitting-report-editor .report-worktime-hint,
-.knitting-report-editor .report-worktime-open { font-size: 13px; }
+.knitting-report-editor .report-worktime-open { font-size: var(--font-control); }
 .knitting-report-editor .report-entry-title strong { font-weight: 600; }
 .knitting-report-editor .report-yarn-card,
 .knitting-report-editor .report-needle-card,
@@ -898,7 +899,7 @@ body:has(.knitting-report-editor) .pwa-dismiss-button:focus-visible { outline: 3
 .knitting-report-editor .report-page-text-results { gap: 12px; margin-top: 12px; padding: 12px 0; }
 .knitting-report-editor .report-page-text-results ol { gap: 0; }
 .knitting-report-editor .report-page-text-results li { padding: 12px 0; border: 0; border-bottom: 1px solid var(--color-divider); border-radius: 0; background: transparent; }
-.knitting-report-editor .report-page-text-results li p { font-size: 13px; }
+.knitting-report-editor .report-page-text-results li p { font-size: var(--font-control); }
 .knitting-report-editor .report-measurements-heading { margin: 16px 0 8px; }
 .knitting-report-editor .report-measurement-edit-row { gap: 8px; border-bottom: 1px solid var(--color-divider); }
 .knitting-report-editor .report-notes-photos-content { gap: 16px; }
@@ -920,10 +921,10 @@ body:has(.knitting-report-editor) .pwa-dismiss-button:focus-visible { outline: 3
 .knitting-report-editor .report-worktime-card { padding: 16px 0; border: 0; border-radius: 0; border-left: 1px solid var(--color-divider); background: transparent; }
 .knitting-report-editor .report-worktime-card:hover,
 .knitting-report-editor .report-cover-card > .report-worktime-card:hover { background: transparent; }
-.knitting-report-editor .report-worktime-title { font-size: 14px; font-weight: 600; }
+.knitting-report-editor .report-worktime-title { font-size: var(--font-control); font-weight: 600; }
 .knitting-report-editor .report-worktime-total { font-size: 22px; }
 .knitting-report-editor .report-worktime-hint,
-.knitting-report-editor .report-worktime-open { font-size: 12px; }
+.knitting-report-editor .report-worktime-open { font-size: var(--font-meta); }
 .knitting-report-editor .report-add-action,
 .knitting-report-editor .report-add-button,
 .knitting-report-editor .report-caption-button,
@@ -951,23 +952,23 @@ body:has(.knitting-report-editor) .pwa-dismiss-button:focus-visible { outline: 3
 .knitting-report-editor .report-pattern-size-row > input,
 .knitting-report-editor .report-finished-photos input,
 .knitting-report-editor .report-measurement-edit-row > input,
-.knitting-report-editor .report-measurement-edit-row > select { box-sizing: border-box; height: 36px; min-height: 36px; padding: 0 2px; border: 0; border-bottom: 1px solid var(--color-divider); border-radius: 0; color: var(--color-text); background: transparent; font-size: 13px; }
+.knitting-report-editor .report-measurement-edit-row > select { box-sizing: border-box; height: 36px; min-height: 36px; padding: 0 2px; border: 0; border-bottom: 1px solid var(--color-divider); border-radius: 0; color: var(--color-text); background: transparent; font-size: var(--font-body); font-weight: 400; }
 .knitting-report-editor .report-field textarea,
-.knitting-report-editor .report-candidate-values textarea { min-height: 72px; padding: 8px; border: 1px solid var(--color-border); border-radius: 4px; background: #fff; font-size: 13px; }
+.knitting-report-editor .report-candidate-values textarea { min-height: 72px; padding: 8px; border: 1px solid var(--color-border); border-radius: 4px; background: #fff; font-size: var(--font-body); font-weight: 400; }
 .knitting-report-editor .report-field input:focus,
 .knitting-report-editor .report-field select:focus,
 .knitting-report-editor .report-field textarea:focus,
 .knitting-report-editor .report-measurement-edit-row > input:focus,
 .knitting-report-editor .report-measurement-edit-row > select:focus { border-color: var(--color-primary); box-shadow: none; }
-.knitting-report-editor .report-tag-options button { min-height: 36px; border: 0; border-bottom: 1px solid transparent; border-radius: 0; color: var(--color-text-secondary); background: transparent; font-size: 12px; }
+.knitting-report-editor .report-tag-options button { min-height: 36px; border: 0; border-bottom: 1px solid transparent; border-radius: 0; color: var(--color-text-secondary); background: transparent; font-size: var(--font-control); }
 .knitting-report-editor .report-tag-options button.selected { border-color: var(--color-primary); color: var(--color-primary); background: transparent; }
 .knitting-report-editor .report-status-badge,
 .knitting-report-editor .report-recommended { border-radius: 4px; }
 .knitting-report-editor .report-form-card .report-fields { gap: 12px; }
-.knitting-report-editor .report-form-card .report-field { gap: 4px; font-size: 12px; }
+.knitting-report-editor .report-form-card .report-field { gap: 4px; font-size: var(--font-control); }
 .knitting-report-editor .report-form-empty,
 .knitting-report-editor .report-empty-hint,
-.knitting-report-editor .report-detail-hint { color: var(--color-text-secondary); font-size: 12px; }
+.knitting-report-editor .report-detail-hint { color: var(--color-text-secondary); font-size: var(--font-meta); }
 .knitting-report-editor .report-measurement-label-display,
 .knitting-report-editor .report-entry-title strong { color: var(--color-text); font-weight: 500; }
 .knitting-report-editor .report-more-menu { box-shadow: 0 4px 16px rgba(17,24,39,.08); }
@@ -976,10 +977,10 @@ body:has(.knitting-report-editor) .pwa-dismiss-button:focus-visible { outline: 3
 .knitting-report-editor .report-measurement-dialog { box-shadow: 0 4px 16px rgba(17,24,39,.08); }
 .report-worktime-dialog :is(.report-worktime-total-card, .report-worktime-chart-card, .report-worktime-days, .report-worktime-today-card, .report-worktime-session-list, .report-worktime-note, .worktime-record-form, .worktime-record-reset-confirm) { border: 0; border-bottom: 1px solid var(--color-divider); border-radius: 0; background: #fff; box-shadow: none; }
 .report-worktime-dialog .worktime-record-form { padding-inline: 0; }
-.report-worktime-dialog :is(.worktime-record-form input, .worktime-record-form select, .worktime-record-reset-confirm select) { height: 36px; min-height: 36px; padding-inline: 2px; border: 0; border-bottom: 1px solid var(--color-divider); border-radius: 0; background: transparent; font-size: 13px; }
+.report-worktime-dialog :is(.worktime-record-form input, .worktime-record-form select, .worktime-record-reset-confirm select) { height: 36px; min-height: 36px; padding-inline: 2px; border: 0; border-bottom: 1px solid var(--color-divider); border-radius: 0; background: transparent; font-size: var(--font-body); }
 .report-worktime-dialog textarea { border: 1px solid var(--color-border); border-radius: 4px; background: #fff; }
 .report-worktime-dialog .report-worktime-tabs { border-radius: 0; border-bottom: 1px solid var(--color-divider); background: transparent; }
-.report-worktime-dialog .report-worktime-tabs button { border-radius: 0; font-size: 13px; }
+.report-worktime-dialog .report-worktime-tabs button { border-radius: 0; font-size: var(--font-control); }
 .report-worktime-tabs button, .report-worktime-bar-column, .worktime-record-day { transition: color var(--motion-ui) ease, background-color var(--motion-ui) ease; }
 .report-worktime-bar-track > i { transition: height 180ms ease, background-color var(--motion-ui) ease; }
 @media (prefers-reduced-motion: reduce) {

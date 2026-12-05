@@ -1,17 +1,16 @@
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist'
-import type { DocumentRecord, PageRecognitionRecord } from './types'
+import type { PageRecognitionRecord } from './types'
 import { extractPdfPageLinks, type PdfQrLink } from './qr'
 import { getPageRecognition, savePageRecognition } from './storage'
 import { pdfPageRenderQueue } from './pdfPageRenderQueue'
 import { viewerCanvasMemory } from './pdfRenderResources'
-import { openPdf } from './pdf'
-import { openPhotoDocument } from './photoDocument'
+import { openDocumentPages, type DocumentPagesRecord } from './photoDocument'
 import { PDF_RECOGNITION_VERSION } from './pdfRecognitionVersion'
 import { getPdfQrTileBounds, PDF_QR_TILE_AREA_FRACTION, type PdfQrTile } from './qrTileGrid'
 
 type RecognitionJob = {
   key: string
-  record: Pick<DocumentRecord, 'id' | 'pageCount' | 'pdf' | 'kind'>
+  record: DocumentPagesRecord
   pageNumber: number
   viewerPdf: PDFDocumentProxy | null
   cancelled: boolean
@@ -225,7 +224,7 @@ function qrRenderScale(page: PDFPageProxy, maxDimension: number, maxPixels: numb
 }
 
 async function runJob(job: RecognitionJob) {
-  let owned: Awaited<ReturnType<typeof openPdf>> | null = null
+  let owned: Awaited<ReturnType<typeof openDocumentPages>> | null = null
   let worker: Worker | null = null
   try {
     if (job.cancelled) return
@@ -247,9 +246,7 @@ async function runJob(job: RecognitionJob) {
     let pdf: PDFDocumentProxy
     if (job.viewerPdf) pdf = job.viewerPdf
     else {
-      owned = job.record.kind === 'photos'
-        ? await openPhotoDocument(job.record.id)
-        : job.record.pdf ? await openPdf(job.record.pdf) : (() => { throw new Error('PDF 자료를 찾을 수 없습니다.') })()
+      owned = await openDocumentPages(job.record)
       pdf = owned.document
     }
     const page = await trackPdfOperation(pdf, () => pdf.getPage(job.pageNumber))
@@ -374,7 +371,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') for (const job of [...jobs.values()]) stopJob(job)
 })
 
-export function requestPdfPageRecognition(record: Pick<DocumentRecord, 'id' | 'pageCount' | 'pdf' | 'kind'>, pageNumber: number, viewerPdf: PDFDocumentProxy, activePage = false, force = false) {
+export function requestPdfPageRecognition(record: DocumentPagesRecord, pageNumber: number, viewerPdf: PDFDocumentProxy, activePage = false, force = false) {
   if (pageNumber < 1 || pageNumber > record.pageCount || reportPausedDocuments.has(record.id) || document.visibilityState !== 'visible') return false
   const key = record.id + ':' + pageNumber
   let existing = jobs.get(key)
@@ -413,12 +410,12 @@ export function cancelPdfRecognitionExceptPages(documentId: string, visiblePages
   for (const job of [...jobs.values()]) if (job.record.id === documentId && !visible.has(job.pageNumber)) cancelPdfPageRecognition(documentId, job.pageNumber)
 }
 
-export function pausePdfRecognitionForReport(record: Pick<DocumentRecord, 'id' | 'pageCount' | 'pdf' | 'kind'>) {
+export function pausePdfRecognitionForReport(record: DocumentPagesRecord) {
   reportPausedDocuments.add(record.id)
   cancelPdfRecognitionPages(record.id)
 }
 
-export function resumePdfRecognitionFromReport(record: Pick<DocumentRecord, 'id' | 'pageCount' | 'pdf' | 'kind'>) {
+export function resumePdfRecognitionFromReport(record: DocumentPagesRecord) {
   reportPausedDocuments.delete(record.id)
 }
 

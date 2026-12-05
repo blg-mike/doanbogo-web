@@ -2,7 +2,7 @@ import { formatNumber, t, type LocaleKey } from './locales/index'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent as ReactFocusEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowDownUp, Bell, Check, ChevronDown, ChevronLeft, ChevronUp, Copy, GripVertical, Hash, Minus, MoreHorizontal, MoveDiagonal, Pin, PinOff, Plus, Repeat, Repeat2, RotateCcw, Settings, Trash2, Vibrate, Volume2, X } from 'lucide-react'
-import type { CounterKind, CounterSnapshot, CounterTimerLinkMode, ViewerSnapshot } from './types'
+import type { CounterKind, CounterSnapshot, CounterTimerLinkMode, PatternGuide, ViewerSnapshot } from './types'
 import { MAX_COUNTER_ROW, MAX_COUNTERS_PER_TYPE, counterAlertState, createCounter, duplicateCounterSnapshot, maxCountersForType, repeatCounterProgress, repeatCounterStepBlock, setPatternCounterStartRow, taskSchedule } from './smartCounter'
 import { repeatCounterBlockLabel } from './counterAlertText'
 import { ColorPresetButtons } from './ColorPresetButtons'
@@ -669,7 +669,7 @@ function CounterSettings({ view, snapshot, counters, timerLinkMode, onSave, onTi
 }
 
 export default function CounterPanel({
-  snapshot, counters, timerLinkMode, counterPanelRequest, onChange, onUndo, onRepeatStep, onCounterStep, counterActionSaving, onSettingsSave, onTimerLinkModeChange, onSnapshotUpdate, onClose, triggerRef, onCounterAdded, onSavingChange,
+  snapshot, counters, timerLinkMode, counterPanelRequest, onChange, onUndo, onRepeatStep, onCounterStep, counterActionSaving, onSettingsSave, onTimerLinkModeChange, onSnapshotUpdate, onClose, triggerRef, onCounterAdded, onSavingChange, onOpenPatternGuide, patternGuide,
 }: {
   snapshot: ViewerSnapshot
   counters: CounterSnapshot[]
@@ -687,6 +687,8 @@ export default function CounterPanel({
   triggerRef: RefObject<HTMLButtonElement | null>
   onCounterAdded: (counterId: string) => void
   onSavingChange: (saving: boolean) => void
+  onOpenPatternGuide?: (trigger: HTMLElement) => void
+  patternGuide?: PatternGuide
 }) {
   const panelRef = useRef<HTMLElement>(null)
   const addButtonRef = useRef<HTMLButtonElement>(null)
@@ -1185,6 +1187,7 @@ export default function CounterPanel({
     </header>
     {!collapsed && <div className={'counter-popover-body' + (activeTab === 'settings' && (newCounterDraft || activeEditor) ? ' counter-popover-body-editor' : '')}>
       {deleteNotice && activeTab === 'counter' && <div className="counter-delete-undo-toast" role="status"><span>{t('카운터를 삭제했습니다.')}</span><button type="button" disabled={!deleteNoticeHistoryId || snapshot.counterHistory?.at(-1)?.id !== deleteNoticeHistoryId} onClick={() => { if (snapshot.counterHistory?.at(-1)?.id === deleteNoticeHistoryId) onUndo(); setDeleteNotice(false) }}>{t('실행 취소')}</button></div>}
+      {activeTab === 'counter' && onOpenPatternGuide && <section className="counter-pattern-guide-entry"><div><h3>{t('도안 지시')}</h3><p>{patternGuide ? t('{count}개 파트 · 현재 단 지시를 보여줘요', { count: patternGuide.parts.length }) : t('도안 글을 단별 지시로 나눠 카운터와 함께 보여줘요')}</p></div><button type="button" disabled={panelSaving || counterActionSaving} onClick={(event) => onOpenPatternGuide(event.currentTarget)}>{patternGuide ? t('고치기') : t('시작')}</button></section>}
       {activeTab === 'counter' && <CounterSettings view="main" snapshot={snapshot} counters={counters} timerLinkMode={timerLinkMode} onSave={onSettingsSave} onTimerLinkModeChange={onTimerLinkModeChange} onEdit={editCounter} onAdd={add} onRepeatStep={onRepeatStep} onCounterStep={onCounterStep} onDuplicate={duplicateCounter} onDeleteCounters={deleteCounters} onCounterChange={onChange} counterActionSaving={counterActionSaving} addButtonRef={addButtonRef} onSavingChange={(saving) => { setPanelSaving(saving); onSavingChange(saving) }} />}
       {activeTab === 'settings' && (newCounterDraft
         ? <CounterEditor inline portal={false} counter={newCounterDraft} counters={counters} defaultLinkToId={activeBase?.id} isNew onClose={closeDirectEditor} onSavingChange={(saving) => { setPanelSaving(saving); onSavingChange(saving) }} onSave={saveCounterDraft} />

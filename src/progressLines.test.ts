@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createDefaultPrimaryProgressGuide, DEFAULT_PROGRESS_LINE_THICKNESS, ensurePrimaryProgressGuide, guideRowPosition, keepProgressLinePopoverOpenDuringZoom, migrateProgressGuides, prepareProgressGuidesForDirectInteraction, progressGuideCandidates, progressGuideMoveExceededThreshold, progressLinePopoverPageAnchor, progressLinePopoverPlacement, progressLinePopoverScreenPoint, progressLineStrokeWidth, progressMarkerGeometry, progressMarkerOpacity, progressMarkerProgressFromPointer, shouldDismissProgressLinePopoverAfterTouch } from './progressLines'
+import { createDefaultPrimaryProgressGuide, DEFAULT_PROGRESS_LINE_THICKNESS, ensurePrimaryProgressGuide, guideRowPosition, keepProgressLinePopoverOpenDuringZoom, migrateProgressGuides, prepareProgressGuidesForDirectInteraction, progressGuideCandidates, progressGuideMoveExceededThreshold, progressLinePopoverPageAnchor, progressLinePopoverPlacement, progressLinePopoverScreenPoint, progressLineStrokeWidth, progressMarkerPin, progressMarkerProgressFromPointer, shouldDismissProgressLinePopoverAfterTouch } from './progressLines'
 import type { PageWorkRecord } from './types'
 
 function legacyWork(): PageWorkRecord {
@@ -113,35 +113,18 @@ describe('progress line zoom thickness', () => {
     expect(resizedCssThickness).toBeCloseTo(1)
     expect(previewCssThickness / previewCssWidth).toBeCloseTo(resizedCssThickness / resizedCssWidth)
 
-    const previewMarker = progressMarkerGeometry(100, previewStroke)
-    const settledMarker = progressMarkerGeometry(100, resizedStroke)
-    expect(previewMarker.bottom - previewMarker.top).toBeCloseTo(settledMarker.bottom - settledMarker.top)
   })
 
-  it('increases marker length by 80 percent around the guide center at every thickness', () => {
-    const strokes = [1, 12, 36]
-    const markers = strokes.map((lineStroke) => progressMarkerGeometry(200, lineStroke))
-
-    markers.forEach((marker, index) => {
-      expect(marker.bottom - marker.top).toBeCloseTo((strokes[index] + 8) * 1.8)
-      expect((marker.top + marker.bottom) / 2).toBe(200)
-    })
-  })
-
-  it('keeps preview and final marker lengths consistent after zoom scaling', () => {
-    const pageWidth = 600
-    const previewScale = 1.25
-    const initialCssWidth = 300
-    const targetCssWidth = initialCssWidth * previewScale
-    const previewStroke = progressLineStrokeWidth(4)
-    const settledStroke = progressLineStrokeWidth(4)
-    const previewMarker = progressMarkerGeometry(200, previewStroke, pageWidth / initialCssWidth / previewScale)
-    const settledMarker = progressMarkerGeometry(200, settledStroke, pageWidth / targetCssWidth)
-
-    const previewCssLength = (previewMarker.bottom - previewMarker.top) * initialCssWidth / pageWidth * previewScale
-    const settledCssLength = (settledMarker.bottom - settledMarker.top) * targetCssWidth / pageWidth
-
-    expect(previewCssLength).toBeCloseTo(settledCssLength)
+  it('draws the marker pin at a constant screen size above the line, pointing at the marker', () => {
+    const pin = progressMarkerPin(300, 200, 12, 2, 2, 600, 800)
+    expect(pin.flipped).toBe(false)
+    expect(pin.tipX).toBe(300)
+    expect(pin.tipY).toBe(200 - 6 - 2)
+    expect(pin.tipY - pin.headY).toBe(17 * 2)
+    expect(pin.tickTop).toBe(200 - 6 - 6)
+    expect(pin.tickBottom).toBe(200 + 6 + 6)
+    const zoomed = progressMarkerPin(300, 200, 12, 1, 1, 600, 800)
+    expect((zoomed.tipY - zoomed.headY) / 1).toBe((pin.tipY - pin.headY) / 2)
   })
 
   it('keeps line thickness proportional to page dimensions during zoom preview and final rendering', () => {
@@ -157,9 +140,14 @@ describe('progress line zoom thickness', () => {
     expect(previewCssThickness).toBeCloseTo(settledCssThickness)
   })
 
-  it('renders the marker at twice the line opacity, capped at full opacity', () => {
-    expect([0, 0.2, 0.4, 0.6, 1].map(progressMarkerOpacity)).toEqual([0, 0.4, 0.8, 1, 1])
-    expect(progressMarkerOpacity(-0.2)).toBe(0)
+  it('flips the pin below the line near the top edge and keeps its head inside the page', () => {
+    const top = progressMarkerPin(2, 10, 4, 1, 1, 600, 800)
+    expect(top.flipped).toBe(true)
+    expect(top.headY).toBeGreaterThan(top.tipY)
+    expect(top.tipX).toBe(2)
+    expect(top.headX).toBe(8)
+    const right = progressMarkerPin(599, 400, 4, 1, 1, 600, 800)
+    expect(right.headX).toBe(592)
   })
 })
 

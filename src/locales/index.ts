@@ -11,6 +11,8 @@ import { extendedTranslations } from './extended'
 import { generatedTranslations } from './generated'
 import { specializedTranslations } from './specialized'
 import { reportTranslations } from './report'
+import { patternGuideTranslations } from './patternGuide'
+import { viewerPageAddTranslations } from './viewerPageAdd'
 
 export type { LocaleKey } from './ko'
 
@@ -22,12 +24,12 @@ export const languageNames: Record<LocaleId, string> = {
 
 const dictionaries: Record<LocaleId, Partial<Record<LocaleKey, string>>> = {
   ko,
-  en: { ...en, ...extendedTranslations.en, ...generatedTranslations.en, ...specializedTranslations.en, ...reportTranslations.en },
-  ja: { ...ja, ...extendedTranslations.ja, ...generatedTranslations.ja, ...specializedTranslations.ja, ...reportTranslations.ja },
-  de: { ...de, ...extendedTranslations.de, ...generatedTranslations.de, ...specializedTranslations.de, ...reportTranslations.de },
-  da: { ...da, ...extendedTranslations.da, ...generatedTranslations.da, ...specializedTranslations.da, ...reportTranslations.da },
-  nb: { ...nb, ...extendedTranslations.nb, ...generatedTranslations.nb, ...specializedTranslations.nb, ...reportTranslations.nb },
-  fi: { ...fi, ...extendedTranslations.fi, ...generatedTranslations.fi, ...specializedTranslations.fi, ...reportTranslations.fi },
+  en: { ...en, ...extendedTranslations.en, ...generatedTranslations.en, ...specializedTranslations.en, ...reportTranslations.en, ...patternGuideTranslations.en, ...viewerPageAddTranslations.en },
+  ja: { ...ja, ...extendedTranslations.ja, ...generatedTranslations.ja, ...specializedTranslations.ja, ...reportTranslations.ja, ...patternGuideTranslations.ja, ...viewerPageAddTranslations.ja },
+  de: { ...de, ...extendedTranslations.de, ...generatedTranslations.de, ...specializedTranslations.de, ...reportTranslations.de, ...patternGuideTranslations.de, ...viewerPageAddTranslations.de },
+  da: { ...da, ...extendedTranslations.da, ...generatedTranslations.da, ...specializedTranslations.da, ...reportTranslations.da, ...patternGuideTranslations.da, ...viewerPageAddTranslations.da },
+  nb: { ...nb, ...extendedTranslations.nb, ...generatedTranslations.nb, ...specializedTranslations.nb, ...reportTranslations.nb, ...patternGuideTranslations.nb, ...viewerPageAddTranslations.nb },
+  fi: { ...fi, ...extendedTranslations.fi, ...generatedTranslations.fi, ...specializedTranslations.fi, ...reportTranslations.fi, ...patternGuideTranslations.fi, ...viewerPageAddTranslations.fi },
 }
 const defaultMeasurementLabelKeys = ['기장', '가슴둘레', '소매길이'] as const
 const defaultMeasurementLabels = new Set(Object.values(dictionaries).flatMap((dictionary) => defaultMeasurementLabelKeys.map((key) => dictionary[key] ?? ko[key])))

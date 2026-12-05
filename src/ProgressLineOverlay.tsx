@@ -1,14 +1,14 @@
 import { formatNumber, t, translateMessage, type LocaleKey } from './locales/index'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronRight, Palette, Plus, Trash2, X } from 'lucide-react'
+import { ChevronRight, MapPin, Palette, Plus, Trash2, X } from 'lucide-react'
 import { focusBandHeightRatio, focusDimOpacity, guideGeometryForRotation, guidePositionOffsetAfterMove, pageRectToDisplayRect } from './focusGeometry'
 import type { CounterSnapshot, PageRotation, PageWorkRecord, ProgressGuide, ProgressGuideScreenPosition } from './types'
 import { ColorPresetButtons } from './ColorPresetButtons'
 import { DESIGN_SYSTEM_COLORS, PROGRESS_LINE_COLOR_PRESETS } from './designTokens'
 import { focusBandHeightFromSlider, focusBandSliderValue, MAX_BAND_HEIGHT, MIN_BAND_HEIGHT, snapFocusBandHeight, stepFocusBandHeight } from './progressLineBand'
 import { useDismissiblePopover } from './useDismissiblePopover'
-import { keepProgressLinePopoverOpenDuringZoom, progressGuideMoveExceededThreshold, progressLinePopoverPageAnchor, progressLinePopoverPlacement, progressLinePopoverScreenPoint, progressLineStrokeWidth, progressMarkerGeometry, progressMarkerOpacity, progressMarkerProgressFromPointer, shouldDismissProgressLinePopoverAfterTouch } from './progressLines'
+import { keepProgressLinePopoverOpenDuringZoom, progressGuideMoveExceededThreshold, progressLinePopoverPageAnchor, progressLinePopoverPlacement, progressLinePopoverScreenPoint, progressLineStrokeWidth, PROGRESS_MARKER_PIN, progressMarkerPin, progressMarkerProgressFromPointer, shouldDismissProgressLinePopoverAfterTouch } from './progressLines'
 const minimumLength = 0.2
 type StyleField = 'opacity' | 'thickness' | 'dimOpacity' | 'bandHeightRatio'
 
@@ -903,18 +903,40 @@ export function ProgressLineOverlay({ width, height, cssWidth, cssHeight, render
         const selected = selectedId === guide.id
         const markerX = guide.markerProgress === undefined ? null : (start + (end - start) * guide.markerProgress) * width
         const stroke = guideStrokeWidth(guide, defaultThickness)
-        const markerGeometry = progressMarkerGeometry(y, stroke, sy / Math.max(previewScale, 0.0001))
+        const unitX = sx / Math.max(previewScale, 0.0001)
+        const unitY = sy / Math.max(previewScale, 0.0001)
+        const pin = markerX === null ? null : progressMarkerPin(markerX, y, stroke, unitX, unitY, width, height)
         const lineOpacity = guide.opacity ?? (guide.role === 'reference' ? Math.min(defaultOpacity, 0.45) : defaultOpacity)
         return <g key={guide.id}>
           <line x1={x1} x2={x2} y1={y} y2={y} stroke={color} strokeWidth={stroke} strokeOpacity={lineOpacity} strokeLinecap="round" pointerEvents="none" />
           <line data-guide-id={guide.id} data-progress-action="body" x1={x1} x2={x2} y1={y} y2={y} stroke="transparent" strokeWidth={Math.max(stroke, 44 * sy)} pointerEvents={disabled ? 'none' : 'stroke'} role="button" tabIndex={disabled ? -1 : 0} aria-label={guide.role === 'primary' ? t('진행선 메뉴') : t('참고선 메뉴')} aria-pressed={selected} onKeyDown={(event) => openStyleMenuFromKeyboard(event, guide)} />
-          {markerX !== null && <g>
-            <ellipse data-guide-id={guide.id} data-progress-action="marker" cx={markerX} cy={y} rx={hitX} ry={Math.max(hitY, (markerGeometry.bottom - markerGeometry.top) / 2)} fill="transparent" pointerEvents={disabled ? 'none' : 'all'} role="button" tabIndex={disabled ? -1 : 0} aria-label={guide.role === 'primary' ? t('진행선 메뉴') : t('참고선 메뉴')} aria-pressed={selected} onKeyDown={(event) => openStyleMenuFromKeyboard(event, guide)} />
-            <g opacity={progressMarkerOpacity(lineOpacity)} pointerEvents="none">
-              <line x1={markerX} x2={markerX} y1={markerGeometry.top} y2={markerGeometry.bottom} stroke="#fff" strokeWidth={4} vectorEffect="non-scaling-stroke" />
-              <line x1={markerX} x2={markerX} y1={markerGeometry.top} y2={markerGeometry.bottom} stroke={DESIGN_SYSTEM_COLORS.primary} strokeWidth={2} vectorEffect="non-scaling-stroke" />
+          {markerX !== null && pin && (() => {
+            const { headRadius, tailHalfWidth } = PROGRESS_MARKER_PIN
+            const headR = headRadius
+            const neck = pin.headY + (pin.flipped ? -1 : 1) * (headR - 3) * unitY
+            const markerPercent = Math.round((guide.markerProgress ?? 0) * 100)
+            const markerLabel = t('마커 위치 {value}%', { value: markerPercent })
+            return <g>
+              <g pointerEvents="none" style={{ filter: 'drop-shadow(0 1px 1.5px rgba(0, 0, 0, .35))' }}>
+                <line x1={pin.tipX} x2={pin.tipX} y1={pin.tickTop} y2={pin.tickBottom} stroke="#fff" strokeWidth={4} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                <line x1={pin.tipX} x2={pin.tipX} y1={pin.tickTop} y2={pin.tickBottom} stroke={DESIGN_SYSTEM_COLORS.primary} strokeWidth={2} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                {selected && <ellipse cx={pin.headX} cy={pin.headY} rx={(headR + 3) * unitX} ry={(headR + 3) * unitY} fill={DESIGN_SYSTEM_COLORS.primarySoft} />}
+                <path d={`M ${pin.headX - tailHalfWidth * unitX} ${neck} L ${pin.tipX} ${pin.tipY} L ${pin.headX + tailHalfWidth * unitX} ${neck} Z`} fill={DESIGN_SYSTEM_COLORS.primary} stroke="#fff" strokeWidth={2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                <ellipse cx={pin.headX} cy={pin.headY} rx={headR * unitX} ry={headR * unitY} fill={DESIGN_SYSTEM_COLORS.primary} stroke="#fff" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+                <ellipse cx={pin.headX} cy={pin.headY} rx={2.5 * unitX} ry={2.5 * unitY} fill="#fff" />
+              </g>
+              <ellipse data-guide-id={guide.id} data-progress-action="marker" cx={(pin.headX + pin.tipX) / 2} cy={(pin.headY + y) / 2} rx={hitX} ry={Math.max(hitY, Math.abs(pin.headY - y) / 2 + headR * unitY)} fill="transparent" pointerEvents={disabled ? 'none' : 'all'} role="slider" tabIndex={disabled ? -1 : 0} aria-label={markerLabel} aria-valuemin={0} aria-valuemax={100} aria-valuenow={markerPercent} aria-valuetext={markerLabel} onKeyDown={(event) => {
+                if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  const step = (event.shiftKey ? 0.1 : 0.01) * (event.key === 'ArrowLeft' ? -1 : 1)
+                  updateGuide(guide.id, { markerProgress: Math.min(1, Math.max(0, (guide.markerProgress ?? 0.5) + step)) })
+                  return
+                }
+                openStyleMenuFromKeyboard(event, guide)
+              }} />
             </g>
-          </g>}
+          })()}
           {selected && <g>
             <ellipse data-guide-id={guide.id} data-progress-action="start" cx={x1} cy={y} rx={hitX} ry={hitY} fill="transparent" pointerEvents={disabled ? 'none' : 'all'} role="button" tabIndex={disabled ? -1 : 0} aria-label={guide.role === 'primary' ? t('진행선 메뉴') : t('참고선 메뉴')} aria-pressed={selected} onKeyDown={(event) => openStyleMenuFromKeyboard(event, guide)} />
             <ellipse data-guide-id={guide.id} data-progress-action="end" cx={x2} cy={y} rx={hitX} ry={hitY} fill="transparent" pointerEvents={disabled ? 'none' : 'all'} role="button" tabIndex={disabled ? -1 : 0} aria-label={guide.role === 'primary' ? t('진행선 메뉴') : t('참고선 메뉴')} aria-pressed={selected} onKeyDown={(event) => openStyleMenuFromKeyboard(event, guide)} />
@@ -950,7 +972,7 @@ export function ProgressLineOverlay({ width, height, cssWidth, cssHeight, render
           </>}
         </> : <>
           <button type="button" role="menuitemcheckbox" aria-checked={guide.markerProgress !== undefined} onClick={() => addMarker(menuGuide)}>
-            <span className="progress-menu-marker-icon" aria-hidden="true" />
+            <MapPin className="progress-menu-marker-icon" size={16} aria-hidden="true" />
             <span>{t('마커 표시')}</span>
             <span className={'progress-menu-switch' + (guide.markerProgress !== undefined ? ' is-on' : '')} aria-hidden="true"><span /></span>
           </button>

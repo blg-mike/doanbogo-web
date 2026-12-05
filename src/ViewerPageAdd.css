@@ -1,0 +1,13 @@
+/* Viewer 썸네일 레일 끝의 페이지 추가 타일과 진행·오류 안내 */
+.viewer-page-add { flex: 0 0 104px; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; padding: 4px; border: 1px dashed var(--color-border); border-radius: 8px; color: var(--color-text-secondary); background: var(--color-surface); font: inherit; cursor: pointer; }
+.viewer-page-add:hover:not(:disabled), .viewer-page-add:focus-visible { border: 2px solid var(--color-primary); padding: 3px; color: var(--color-primary-pressed); background: var(--color-primary-soft); }
+.viewer-page-add:disabled { cursor: default; opacity: .55; }
+.viewer-page-add-icon { width: 36px; height: 40px; display: grid; place-items: center; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 6px; color: var(--color-primary); background: #fff; }
+.viewer-page-add strong { font-size: var(--font-meta); font-weight: 600; line-height: 1.2; letter-spacing: -0.2px; }
+.viewer-page-add small { color: var(--color-text-secondary); font-size: var(--font-micro); line-height: 1.2; }
+
+.viewer-page-add-status { position: fixed; z-index: 60; left: 50%; bottom: calc(var(--viewer-footer-controls-height, 52px) + var(--viewer-footer-work-tools-height, 44px) + 140px); width: max-content; max-width: min(480px, calc(100vw - 24px)); display: flex; align-items: center; gap: 8px; box-sizing: border-box; padding: 4px 4px 4px 16px; border: 1px solid var(--color-divider); border-radius: 10px; color: var(--color-text); background: var(--color-primary-soft); box-shadow: 0 4px 16px rgba(15, 23, 42, .12); font-size: var(--font-description); line-height: 1.4; letter-spacing: -0.2px; transform: translateX(-50%); }
+.viewer-page-add-status.error { border-color: var(--color-danger); background: #fff; }
+.viewer-page-add-status > span { min-width: 0; overflow-wrap: anywhere; }
+.viewer-page-add-status button { min-width: 44px; min-height: 44px; flex: 0 0 auto; display: grid; place-items: center; padding: 0 8px; border: 0; border-radius: 10px; color: var(--color-primary-pressed); background: transparent; font: inherit; font-weight: 600; cursor: pointer; }
+.viewer-page-add-status button:hover { background: rgba(0, 134, 93, .08); }

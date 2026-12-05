@@ -59,16 +59,32 @@ export function progressLinePopoverPlacement(anchor: { x: number; y: number }, s
   }
 }
 
-export function progressMarkerGeometry(lineY: number, lineStroke: number, svgUnitsPerCssPixel = 1) {
-  const halfLength = (lineStroke / 2 + 4 * svgUnitsPerCssPixel) * 1.8
-  return {
-    top: lineY - halfLength,
-    bottom: lineY + halfLength,
-  }
-}
+/** 마커 핀 치수(CSS px). 배율과 선 두께에 관계없이 화면에서 같은 크기로 보인다. */
+export const PROGRESS_MARKER_PIN = { headRadius: 7, tailLength: 17, tailHalfWidth: 5, gap: 1, tickOverhang: 3 } as const
 
-export function progressMarkerOpacity(lineOpacity: number) {
-  return Math.min(1, Math.max(0, lineOpacity) * 2)
+/**
+ * 진행선 마커를 "현재 위치" 핀으로 그리기 위한 좌표(SVG 단위).
+ * unitX·unitY는 화면 CSS 1px당 SVG 단위다. 핀 꼬리 끝은 선 윗면의 마커 위치를 가리키고,
+ * 위쪽 공간이 부족하면 선 아래로 뒤집는다. 머리는 페이지 안쪽으로만 밀고 꼬리 끝은 실제 위치를 유지한다.
+ */
+export function progressMarkerPin(markerX: number, lineY: number, lineStroke: number, unitX: number, unitY: number, pageWidth: number, pageHeight: number) {
+  const { headRadius, tailLength, gap, tickOverhang } = PROGRESS_MARKER_PIN
+  const half = lineStroke / 2
+  const reach = (gap + tailLength + headRadius + 1) * unitY
+  const flipped = lineY - half - reach < 0 && lineY + half + reach <= pageHeight
+  const direction = flipped ? 1 : -1
+  const tipY = lineY + direction * (half + gap * unitY)
+  const headY = tipY + direction * tailLength * unitY
+  const headX = Math.min(pageWidth - (headRadius + 1) * unitX, Math.max((headRadius + 1) * unitX, markerX))
+  return {
+    flipped,
+    tipX: markerX,
+    tipY,
+    headX,
+    headY,
+    tickTop: lineY - half - tickOverhang * unitY,
+    tickBottom: lineY + half + tickOverhang * unitY,
+  }
 }
 
 export function createDefaultPrimaryProgressGuide(position: number): ProgressGuide {

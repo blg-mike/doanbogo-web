@@ -71,22 +71,22 @@
 .workspace-app-frame .workspace-content { max-width: 1500px; padding-top: 38px; }
 .workspace-app-frame .workspace-footer { margin-top: 9px; }
 .workspace-app-frame .notice-undo { padding: 5px 8px; border: 0; border-radius: 10px; color: var(--color-secondary); background: var(--color-primary-soft); font-size: 14px; font-weight: 600; cursor: pointer; }
-.workspace-app-frame .modal-heading h2 { font-size: 16px; line-height: 1.35; }
+.workspace-app-frame .modal-heading h2 { font-size: var(--font-section); line-height: 1.35; }
 .workspace-app-frame .modal-heading { padding: 16px 20px; }
 .workspace-app-frame .modal-form { gap: 12px; padding: 20px; }
-.workspace-app-frame .modal-form label { margin-bottom: 0; font-size: 14px; font-weight: 600; }
-.workspace-app-frame .modal-form input { min-height: 44px; font-size: 13px; }
-.workspace-app-frame .modal-copy { font-size: 13px; line-height: 1.5; }
+.workspace-app-frame .modal-form label { margin-bottom: 0; font-size: var(--font-control); font-weight: 600; }
+.workspace-app-frame .modal-form input { min-height: 44px; font-size: var(--font-body); }
+.workspace-app-frame .modal-copy { font-size: var(--font-description); line-height: 1.5; }
 .workspace-app-frame .modal-actions { flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.workspace-app-frame .modal-actions > button { min-height: 44px; font-size: 13px; white-space: normal; }
+.workspace-app-frame .modal-actions > button { min-height: 44px; font-size: var(--font-control); font-weight: 600; white-space: normal; }
 .workspace-app-frame .action-list { padding: 4px 8px 8px; }
-.workspace-app-frame .action-list button { min-height: 44px; padding: 10px 12px; border-bottom: 1px solid var(--color-divider); border-radius: 0; font-size: 14px; }
+.workspace-app-frame .action-list button { min-height: 44px; padding: 10px 12px; border-bottom: 1px solid var(--color-divider); border-radius: 0; font-size: var(--font-control); }
 .workspace-app-frame .action-list button:last-child { border-bottom: 0; }
-.workspace-app-frame .action-list button span { color: var(--color-text-secondary); font-size: 12px; line-height: 1.4; }
-.workspace-app-frame .photo-import-actions .secondary-button { min-height: 44px; font-size: 13px; }
-.workspace-app-frame .photo-draft-list li { font-size: 12px; }
-.workspace-app-frame .photo-draft-name small { font-size: 12px; }
-.workspace-app-frame .rename-error, .workspace-app-frame .photo-import-progress { font-size: 13px; line-height: 1.45; }
+.workspace-app-frame .action-list button span { color: var(--color-text-secondary); font-size: var(--font-meta); line-height: 1.4; }
+.workspace-app-frame .photo-import-actions .secondary-button { min-height: 44px; font-size: var(--font-control); }
+.workspace-app-frame .photo-draft-list li { font-size: var(--font-meta); }
+.workspace-app-frame .photo-draft-name small { font-size: var(--font-micro); }
+.workspace-app-frame .rename-error, .workspace-app-frame .photo-import-progress { font-size: var(--font-meta); line-height: 1.45; }
 
 @media (max-width: 1199px) {
   .app-sidebar { width: 174px; }
@@ -111,23 +111,27 @@
 }
 @media (max-width: 767px) {
   .app-sidebar { display: none; }
-  .app-page-main { min-height: 100dvh; margin: 0; padding: 24px 16px calc(140px + env(safe-area-inset-bottom)); }
-  .app-mobile-nav { position: fixed; z-index: 50; inset: auto 0 0; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: 52px 44px 44px; padding: 5px 8px calc(5px + env(safe-area-inset-bottom)); border-top: 1px solid var(--color-divider); background: var(--color-surface); }
-  .app-mobile-nav:not(:has(a[href$='/gaugebook'])) { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .app-mobile-nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--color-text-secondary); text-decoration: none; font-size: 14px; }
-  .app-mobile-nav a.active { color: var(--color-primary); font-weight: 600; }
-  .app-mobile-nav .app-mobile-coffee { grid-column: 1 / -1; justify-self: center; flex-direction: row; max-width: calc(100vw - 32px); color: var(--color-primary); font-size: 12px; }
-  .app-mobile-nav .app-mobile-analytics { display: inline-flex; grid-column: 1 / -1; justify-self: center; align-items: center; }
+  .app-page-main { min-height: 100dvh; margin: 0; padding: 24px 16px calc(88px + env(safe-area-inset-bottom)); }
+  /* 모바일 하단 탭: 아이콘만 한 줄(접근성 이름은 aria-label), 부가 설정은 더보기 시트. */
+  .app-mobile-nav { position: fixed; z-index: 50; inset: auto 0 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); height: calc(56px + env(safe-area-inset-bottom)); padding: 0 8px env(safe-area-inset-bottom); border-top: 1px solid var(--color-divider); background: var(--color-surface); }
+  .app-mobile-nav > a, .app-mobile-nav > .app-mobile-more { min-width: 44px; height: 56px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 0; color: var(--color-text-secondary); background: transparent; text-decoration: none; cursor: pointer; }
+  .app-mobile-nav > a.active, .app-mobile-nav > .app-mobile-more.active { color: var(--color-primary); }
+  .app-mobile-nav .app-mobile-nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+  .app-mobile-nav svg { width: 24px; height: 24px; }
+  .app-mobile-more-sheet { position: fixed; z-index: 51; right: 8px; bottom: calc(64px + env(safe-area-inset-bottom)); width: min(280px, calc(100vw - 16px)); display: grid; gap: 4px; padding: 8px; border: 1px solid var(--color-border); border-radius: var(--panel-radius); background: var(--color-surface); box-shadow: 0 8px 24px rgba(17,24,39,.12); animation: ui-surface-enter var(--motion-ui) ease-out; }
+  .app-mobile-more-sheet .app-mobile-coffee { justify-content: flex-start; border: 0; font-size: var(--font-control); }
+  .app-mobile-more-sheet .app-mobile-analytics { display: flex; align-items: center; font-size: var(--font-control); }
+  .app-mobile-more-sheet .app-mobile-analytics[hidden] { display: none; }
   .home-report-card { min-height: 68px; grid-template-columns: 54px minmax(0,1fr); gap: 8px; padding: 5px; }
   .home-report-info strong { font-size: 16px; }
   .home-report-info b { font-size: 14px; }
   .collection-header { align-items: flex-start; flex-direction: column; }
-  .collection-header h1 { font-size: 24px; }
+  .collection-header h1 { font-size: var(--font-title); }
   .detail-title-cover { width: 96px; height: 84px; }
   .new-project-options { grid-template-columns: 1fr; }
   .new-project-options button { min-height: 82px; grid-template-columns: 28px 1fr; justify-items: start; padding: 0 18px; }
   .new-project-options button small { grid-column: 2; margin-top: -8px; }
-  .workspace-app-frame .workspace-shell { margin-left: 0; padding-bottom: calc(156px + env(safe-area-inset-bottom)); }
+  .workspace-app-frame .workspace-shell { margin-left: 0; padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
   .workspace-app-frame .workspace-content { padding-top: 22px; }
   .workspace-app-frame .project-filter-tabs { margin-top: -8px; }
   .project-detail-edit { grid-template-columns: 1fr; }
@@ -185,15 +189,19 @@
 .workspace-app-frame .project-filter-tabs button:hover:not(:disabled) { color: var(--color-primary); background: var(--color-primary-soft); }
 
 /* Foundation mapping for workspace chrome: flat rows, shared type scale, existing semantic tokens. */
-.app-page-frame, .workspace-app-frame { font-size: 13px; letter-spacing: -.2px; }
-.app-sidebar nav a { min-height: 44px; padding-inline: 10px; border: 0; border-left: 2px solid transparent; border-radius: 0; font-size: 13px; }
+.app-page-frame, .workspace-app-frame { font-size: var(--font-control); letter-spacing: -.2px; }
+.app-sidebar nav a { min-height: 44px; padding-inline: 10px; border: 0; border-left: 2px solid transparent; border-radius: 0; font-size: var(--font-control); font-weight: 500; }
+.app-sidebar nav a.active { font-weight: 600; }
 .app-sidebar nav a.active, .app-sidebar nav a:hover, .app-mobile-nav a.active { border-left-color: var(--color-primary); color: var(--color-primary); background: transparent; }
 .app-mobile-nav a.active { border-left-color: transparent; border-bottom: 2px solid var(--color-primary); }
-.collection-header h1 { font-size: 16px; font-weight: 600; letter-spacing: -.2px; }
-.home-section-heading h2, .detail-title h2 { font-size: 14px; font-weight: 600; letter-spacing: -.2px; }
-.home-eyebrow, .app-sidebar-footer small, .home-report-info small, .new-project-options small { font-size: 12px; letter-spacing: -.2px; }
-.home-report-info strong { font-size: 14px; font-weight: 600; }
-.home-report-info b, .home-view-all, .collection-toolbar button, .project-actions button, .project-filter-tabs button { font-size: 13px; }
+/* 글자 역할: 화면 제목 24 · 섹션 18 · 항목 16 · 조작/설명 14 · 메타 13 · 최소 12 */
+.collection-header h1 { font-size: var(--font-title); font-weight: 700; letter-spacing: -.4px; }
+.home-section-heading h2, .detail-title h2 { font-size: var(--font-section); font-weight: 700; letter-spacing: -.2px; }
+.home-eyebrow { font-size: var(--font-micro); font-weight: 600; letter-spacing: 0; }
+.app-sidebar-footer small { font-size: var(--font-micro); letter-spacing: -.2px; }
+.home-report-info small, .new-project-options small { font-size: var(--font-meta); letter-spacing: -.2px; }
+.home-report-info strong { font-size: var(--font-label); font-weight: 600; }
+.home-report-info b, .home-view-all, .collection-toolbar button, .project-actions button, .project-filter-tabs button { font-size: var(--font-control); }
 .home-cover-placeholder { background: #fff; }
 .home-report-card, .detail-card, .new-project-options button { border: 0; border-radius: 0; color: var(--color-text); background: var(--color-surface); box-shadow: none; }
 .home-report-card { padding: 12px 0; border-bottom: 1px solid var(--color-divider); }
@@ -205,9 +213,9 @@
 .workspace-app-frame .collection-toolbar button, .workspace-app-frame .project-actions button:not(.primary), .workspace-app-frame .project-filter-tabs button { min-height: 44px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--color-text-secondary); background: transparent; }
 .workspace-app-frame .collection-toolbar button.active, .workspace-app-frame .project-filter-tabs button.active { border-bottom-color: var(--color-primary); color: var(--color-primary); background: transparent; }
 .workspace-app-frame .collection-toolbar button:hover:not(:disabled), .workspace-app-frame .project-actions button:not(.primary):hover:not(:disabled), .workspace-app-frame .project-filter-tabs button:hover:not(:disabled) { color: var(--color-primary); background: transparent; }
-.detail-state-row select, .project-detail-edit input { height: 36px; min-height: 36px; padding: 0 2px; border: 0; border-bottom: 1px solid var(--color-divider); border-radius: 0; color: var(--color-text); background: transparent; font-size: 13px; }
-.project-detail-edit .detail-save-button { width: clamp(136px, 14vw, 168px); min-width: 136px; min-height: 44px; border: 0; border-radius: 4px; font-size: 13px; white-space: nowrap; }
-.workspace-app-frame .project-actions .primary { border-radius: 4px; font-size: 13px; }
+.detail-state-row select, .project-detail-edit input { height: 36px; min-height: 36px; padding: 0 2px; border: 0; border-bottom: 1px solid var(--color-divider); border-radius: 0; color: var(--color-text); background: transparent; font-size: var(--font-control); }
+.project-detail-edit .detail-save-button { width: clamp(136px, 14vw, 168px); min-width: 136px; min-height: 44px; border: 0; border-radius: 4px; font-size: var(--font-control); font-weight: 600; white-space: nowrap; }
+.workspace-app-frame .project-actions .primary { border-radius: 4px; font-size: var(--font-control); font-weight: 600; }
 .workspace-app-frame .toolbar .workspace-pdf-add-button:hover:not(:disabled),
 .workspace-app-frame .toolbar .secondary-button:hover:not(:disabled),
 .workspace-app-frame .toolbar .workspace-pdf-add-button:focus-visible:not(:disabled),
@@ -217,18 +225,18 @@
 }
 
 /* Keep workspace and project details legible and operable across input modes. */
-.workspace-app-frame .search-box input { min-height: 40px; font-size: 13px; }
-.workspace-app-frame .document-meta { color: var(--color-text-secondary); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.workspace-app-frame .search-box input { min-height: 40px; font-size: var(--font-control); }
+.workspace-app-frame .document-meta { color: var(--color-text-secondary); font-size: var(--font-meta); line-height: 1.4; overflow-wrap: anywhere; }
 .workspace-app-frame .card-title-line { align-items: flex-start; }
 .workspace-app-frame .card-title { overflow: visible; overflow-wrap: anywhere; line-height: 1.35; text-overflow: clip; white-space: normal; }
 .workspace-app-frame .card-more { width: 44px; height: 44px; margin: -8px -8px -8px 0; border-radius: 0; }
 .workspace-app-frame .notice-undo { min-height: 44px; padding-inline: 12px; }
 .workspace-app-frame .notice button[aria-label] { width: 44px; min-width: 44px; height: 44px; }
-.workspace-app-frame .workspace-footer { color: var(--color-text-secondary); font-size: 12px; line-height: 1.5; }
-.project-detail-page .detail-state-row { min-height: 44px; justify-content: space-between; gap: 12px; font-size: 13px; }
-.project-detail-page .detail-state-row select { width: min(220px, 65%); min-width: 0; font-size: 13px; }
+.workspace-app-frame .workspace-footer { color: var(--color-text-secondary); font-size: var(--font-meta); line-height: 1.5; }
+.project-detail-page .detail-state-row { min-height: 44px; justify-content: space-between; gap: 12px; font-size: var(--font-control); }
+.project-detail-page .detail-state-row select { width: min(220px, 65%); min-width: 0; font-size: var(--font-control); }
 .project-detail-page .project-detail-edit { column-gap: 16px; row-gap: 12px; }
-.project-detail-page .project-detail-edit label { min-width: 0; gap: 4px; font-size: 13px; }
+.project-detail-page .project-detail-edit label { min-width: 0; gap: 4px; font-size: var(--font-control); font-weight: 600; }
 .project-detail-page .project-detail-edit input { width: 100%; }
 .project-detail-page .project-detail-edit > p { line-height: 1.45; }
 .project-detail-page .home-report-info strong { overflow: visible; overflow-wrap: anywhere; text-overflow: clip; white-space: normal; line-height: 1.35; }
@@ -254,6 +262,7 @@
 .view-toggle button { transition: color var(--motion-ui) ease, background-color var(--motion-ui) ease, border-color var(--motion-ui) ease, opacity var(--motion-ui) ease; }
 .project-detail-edit .detail-save-button[data-state="saved"] svg { animation: ui-check-pop 180ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 @media (prefers-reduced-motion: reduce) {
+  .app-mobile-more-sheet { animation: none; }
   .project-detail-edit .detail-save-button,
   .workspace-app-frame .collection-toolbar button,
   .workspace-app-frame .project-filter-tabs button,
