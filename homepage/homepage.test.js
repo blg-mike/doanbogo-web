@@ -7,12 +7,13 @@ const pages = readFileSync(new URL('./pages.js', import.meta.url), 'utf8')
 const behavior = readFileSync(new URL('./homepage.js', import.meta.url), 'utf8')
 
 // Minimal DOM boundary: these tests verify behavior, not browser layout or rendering.
-function loadHomepage({ language = 'ko-KR', saved = null, storageUnavailable = false, reduced = false, hash = '', appUrl = '/app/' } = {}) {
+function loadHomepage({ language = 'ko-KR', saved = null, storageUnavailable = false, reduced = false, hash = '', appUrl = '/app/', pageLocale = null } = {}) {
   const documentEvents = {}
   const mediaEvents = {}
   const windowEvents = {}
   const location = { hash, pathname: '/homepage.html', search: '', href: 'https://knitpeek.dev/homepage.html' }
   location.replace = vi.fn((url) => { location.replaced = url })
+  location.assign = vi.fn((url) => { location.assigned = url })
   const history = { replaceState: (_state, _title, url) => { if (url.startsWith('#')) location.hash = url } }
   const storage = new Map(saved ? [['doanbogo.homepage.language.v1', saved]] : [])
   const document = { documentElement: {}, visibilityState: 'visible', activeElement: null, createElement: () => element() }
@@ -43,6 +44,7 @@ function loadHomepage({ language = 'ko-KR', saved = null, storageUnavailable = f
   const selects = [element(), element()]
   const metas = new Map()
   metas.set('meta[name="knitpeek-app-url"]', Object.assign(element(), { content: appUrl }))
+  if (pageLocale) metas.set('meta[name="knitpeek-page-locale"]', Object.assign(element(), { content: pageLocale }))
   const infoPages = ['about', 'guide', 'features', 'faq', 'terms', 'privacy'].map((infoPage) => element({ infoPage }))
   const homeContent = element()
   const headings = new Map(['hero-title', 'feature-title', 'faq-title', 'about-title', 'guide-title', 'features-page-title', 'faq-page-title', 'terms-title', 'privacy-title'].map((id) => [id, element()]))
@@ -188,6 +190,30 @@ describe('homepage behavior', () => {
     page.selects[0].fire('change')
     expect(page.selects[1].value).toBe('auto')
     expect(loadHomepage({ language: 'de-DE', saved: page.storage.get('doanbogo.homepage.language.v1') }).document.documentElement.lang).toBe('de')
+  })
+
+  it('keeps a fixed-language page in its own language for crawlers with an English browser', () => {
+    const root = loadHomepage({ language: 'en-US', pageLocale: 'ko' })
+    expect(root.document.documentElement.lang).toBe('ko')
+    expect(root.location.replace).not.toHaveBeenCalled()
+    expect(root.selects[0].value).toBe('ko')
+    const english = loadHomepage({ language: 'ko-KR', pageLocale: 'en' })
+    expect(english.document.documentElement.lang).toBe('en')
+    expect(english.document.title).toBe(english.messages.en.pageTitle)
+    for (const link of english.appLinks) expect(new URL(link.href).searchParams.get('lang')).toBe('en')
+  })
+
+  it('moves between fixed-language pages for a chosen or saved language', () => {
+    const root = loadHomepage({ pageLocale: 'ko', hash: '#page/faq' })
+    root.selects[0].value = 'de'
+    root.selects[0].fire('change')
+    expect(root.location.assigned).toBe('/de/#page/faq')
+    expect(loadHomepage({ pageLocale: 'ko', saved: 'ja' }).location.replaced).toBe('/ja/')
+    expect(loadHomepage({ pageLocale: 'en', saved: 'ja' }).location.replace).not.toHaveBeenCalled()
+    const english = loadHomepage({ pageLocale: 'en' })
+    english.selects[0].value = 'ko'
+    english.selects[0].fire('change')
+    expect(english.location.assigned).toBe('/')
   })
 
   it('keeps language selection usable when browser storage is unavailable', () => {

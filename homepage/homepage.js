@@ -122,17 +122,31 @@ function deviceLanguage() {
   return 'ko'
 }
 
-function savedPreference() {
+function storedPreference() {
   try {
     const value = localStorage.getItem(preferenceKey)
-    return value === 'auto' || supported.has(value) ? value : 'auto'
+    return value === 'auto' || supported.has(value) ? value : null
   } catch {
-    return 'auto'
+    return null
   }
 }
 
+function savedPreference() {
+  return storedPreference() || 'auto'
+}
+
+// The deployed site serves one fixed-language URL per locale (/, /en/, ...) so crawlers index consistent content.
+const pageLocaleMeta = document.querySelector('meta[name="knitpeek-page-locale"]')?.content
+const pageLocale = supported.has(pageLocaleMeta) ? pageLocaleMeta : null
+function localeUrl(locale) {
+  return locale === 'ko' ? '/' : `/${locale}/`
+}
+function resolveLocale(value) {
+  return value === 'auto' ? deviceLanguage() : value
+}
+
 function applyLanguage(preference, focusHeading = false) {
-  const locale = preference === 'auto' ? deviceLanguage() : preference
+  const locale = pageLocale || resolveLocale(preference)
   const dictionary = messages[locale] || messages.ko
   document.documentElement.lang = locale
   document.title = dictionary.pageTitle
@@ -165,13 +179,13 @@ function applyLanguage(preference, focusHeading = false) {
     const message = dictionary[element.dataset.i18nAriaLabel]
     if (typeof message === 'string') element.setAttribute('aria-label', message)
   }
-  for (const select of document.querySelectorAll('.language-picker select')) select.value = preference
+  for (const select of document.querySelectorAll('.language-picker select')) select.value = pageLocale && resolveLocale(preference) !== pageLocale ? pageLocale : preference
   const toggle = document.querySelector('.menu-toggle')
   toggle.setAttribute('aria-label', toggle.getAttribute('aria-expanded') === 'true' ? dictionary.menuClose : dictionary.menuOpen)
   const appUrl = document.querySelector('meta[name="knitpeek-app-url"]').content
   for (const link of document.querySelectorAll('[data-app-route]')) {
     const target = new URL(appUrl, window.location.href)
-    target.searchParams.set('lang', preference)
+    target.searchParams.set('lang', pageLocale && pageLocale !== 'ko' && !storedPreference() ? pageLocale : preference)
     target.hash = link.dataset.appRoute
     link.href = target.href
   }
@@ -219,12 +233,17 @@ function renderRoute(focusHeading) {
 }
 
 let preference = savedPreference()
+// Only a choice the visitor saved earlier moves them off the Korean root; crawlers keep no storage and stay on it.
+const savedLocale = storedPreference() && resolveLocale(storedPreference())
+if (pageLocale === 'ko' && savedLocale && savedLocale !== 'ko') window.location.replace(localeUrl(savedLocale) + window.location.hash)
 applyLanguage(preference, /^#page\/(about|guide|features|faq|terms|privacy)$/.test(window.location.hash))
 document.querySelectorAll('.language-picker select').forEach((select) => {
   select.addEventListener('change', () => {
     preference = select.value === 'auto' || supported.has(select.value) ? select.value : 'auto'
     try { localStorage.setItem(preferenceKey, preference) } catch { /* Language selection still works for this visit. */ }
-    applyLanguage(preference)
+    const nextLocale = resolveLocale(preference)
+    if (pageLocale && nextLocale !== pageLocale) window.location.assign(localeUrl(nextLocale) + window.location.hash)
+    else applyLanguage(preference)
   })
 })
 

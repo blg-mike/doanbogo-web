@@ -1,6 +1,7 @@
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import vm from 'node:vm'
 import { renderMarkdown } from './markdown-to-html.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -82,5 +83,45 @@ html = html.replaceAll('./index.html', appUrl)
 
 if (/@@[A-Z_]+@@/.test(html)) throw new Error('The homepage still has an unresolved placeholder.')
 
-await writeFile(outputPath, html, 'utf8')
-console.log(`Created ${relative(root, outputPath)} (${(Buffer.byteLength(html) / 1024).toFixed(1)} KiB)`)
+// One fixed-language URL per locale with hreflang links: crawlers render with an English browser,
+// so a single auto-translating URL would be indexed in English without the Korean brand name.
+const messagesSource = behavior.slice(behavior.indexOf('const messages = '), behavior.indexOf('\nconst homepageCopyOverrides'))
+const messages = vm.runInNewContext(`${messagesSource}\nmessages`)
+const ogLocales = { ko: 'ko_KR', en: 'en_US', ja: 'ja_JP', de: 'de_DE', da: 'da_DK', nb: 'nb_NO', fi: 'fi_FI' }
+if (Object.keys(messages).join() !== legalLocales.join()) throw new Error('Homepage locales and legal document locales differ.')
+const localePath = (locale) => locale === 'ko' ? '' : `${locale}/`
+const alternates = [
+  ...legalLocales.map((locale) => `<link rel="alternate" hreflang="${locale}" href="${new URL(localePath(locale), canonicalUrl).href}">`),
+  `<link rel="alternate" hreflang="x-default" href="${canonicalUrl}">`,
+].map((link) => `    ${link}`).join('\n')
+const escapeAttribute = (value) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+function localizedHomepage(locale) {
+  const { pageTitle, description } = messages[locale]
+  const pageUrl = new URL(localePath(locale), canonicalUrl).href
+  let page = html
+    .replace('<html lang="ko">', `<html lang="${locale}">`)
+    .replace('<meta name="knitpeek-app-url"', `<meta name="knitpeek-page-locale" content="${locale}">\n    <meta name="knitpeek-app-url"`)
+    .replace(/<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${pageUrl}">\n${alternates}`)
+  if (locale === 'ko') return page
+  page = page
+    .replace(/<title>[^<]*<\/title>/, `<title>${escapeAttribute(pageTitle)}</title>`)
+    .replace(/(<meta name="description" content=")[^"]*/, `$1${escapeAttribute(description)}`)
+    .replace(/(<meta property="og:description" content=")[^"]*/, `$1${escapeAttribute(description)}`)
+    .replace(/(<meta property="og:title" content=")[^"]*/, `$1${escapeAttribute(pageTitle)}`)
+    .replace(/(<meta property="og:url" content=")[^"]*/, `$1${pageUrl}`)
+    .replace(/(<meta property="og:locale" content=")[^"]*/, `$1${ogLocales[locale]}`)
+    // Korean FAQ structured data would contradict the translated page.
+    .replace(/\s*<script type="application\/ld\+json">\s*\{"@context":"https:\/\/schema\.org","@type":"FAQPage".*?<\/script>/s, '')
+    .replace(/("@type":"SoftwareApplication",)"name":"니트피크","alternateName":"KnitPeek","description":"[^"]*/, `$1"name":"KnitPeek","alternateName":"니트피크","description":"${description.replace(/["\\]/g, '')}`)
+  return page
+}
+
+const rootPage = localizedHomepage('ko')
+await writeFile(outputPath, rootPage, 'utf8')
+console.log(`Created ${relative(root, outputPath)} (${(Buffer.byteLength(rootPage) / 1024).toFixed(1)} KiB)`)
+for (const locale of legalLocales.filter((locale) => locale !== 'ko')) {
+  const localeOutput = resolve(dirname(outputPath), locale, 'index.html')
+  await mkdir(dirname(localeOutput), { recursive: true })
+  await writeFile(localeOutput, localizedHomepage(locale), 'utf8')
+}
+console.log(`Created ${legalLocales.length - 1} localized homepages`)

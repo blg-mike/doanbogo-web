@@ -31,9 +31,18 @@ if (gaMeasurementId) await access(resolve(app, 'analytics.js'))
 const gaSnippet = gaMeasurementId
   ? `<script>window.KNITPEEK_GA_MEASUREMENT_ID=${JSON.stringify(gaMeasurementId)}</script><script defer src="/app/analytics.js"></script>`
   : ''
+const localizedHomepages = ['en', 'ja', 'de', 'da', 'nb', 'fi']
+if (!homepage.includes('<meta name="knitpeek-page-locale" content="ko">') || !homepage.includes('<link rel="alternate" hreflang="x-default" href="https://knitpeek.pages.dev/">')) throw new Error('Cloudflare homepage locale or hreflang links are missing.')
+const localizedHtml = await Promise.all(localizedHomepages.map(async (locale) => {
+  const page = await readFile(resolve(site, locale, 'index.html'), 'utf8')
+  if (!page.includes(`<html lang="${locale}">`) || !page.includes(`<link rel="canonical" href="https://knitpeek.pages.dev/${locale}/">`) || !page.includes(`<meta name="knitpeek-page-locale" content="${locale}">`)) throw new Error(`Localized homepage ${locale} is not configured.`)
+  return [locale, page]
+}))
+const withAnalytics = (page) => page.replace('</head>', `  ${gaSnippet}\n</head>`).replace('</body>', `  ${analyticsSnippet}\n</body>`)
 await Promise.all([
-  writeFile(resolve(site, 'index.html'), homepage.replace('</head>', `  ${gaSnippet}\n</head>`).replace('</body>', `  ${analyticsSnippet}\n</body>`), 'utf8'),
-  writeFile(resolve(app, 'index.html'), appHtml.replace('</head>', `  ${gaSnippet}\n</head>`).replace('</body>', `  ${analyticsSnippet}\n</body>`), 'utf8'),
+  writeFile(resolve(site, 'index.html'), withAnalytics(homepage), 'utf8'),
+  ...localizedHtml.map(([locale, page]) => writeFile(resolve(site, locale, 'index.html'), withAnalytics(page), 'utf8')),
+  writeFile(resolve(app, 'index.html'), withAnalytics(appHtml), 'utf8'),
 ])
 await writeFile(resolve(root, 'site/_headers'), `/*
   Cache-Control: no-cache
