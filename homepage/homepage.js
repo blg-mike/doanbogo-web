@@ -135,11 +135,18 @@ function savedPreference() {
   return storedPreference() || 'auto'
 }
 
-// The deployed site serves one fixed-language URL per locale (/, /en/, ...) so crawlers index consistent content.
+// The deployed site serves one fixed-language URL per locale and page (/, /guide/, /en/, /en/guide/, ...)
+// so crawlers index consistent content. Without these metas (local homepage) routes stay in #page/... hashes.
 const pageLocaleMeta = document.querySelector('meta[name="knitpeek-page-locale"]')?.content
 const pageLocale = supported.has(pageLocaleMeta) ? pageLocaleMeta : null
-function localeUrl(locale) {
-  return locale === 'ko' ? '/' : `/${locale}/`
+const pageRouteMeta = document.querySelector('meta[name="knitpeek-page-route"]')?.content
+const pageRoute = pageLocale && routeKeys[pageRouteMeta] ? pageRouteMeta : null
+function localeUrl(locale, route = pageRoute) {
+  return `/${locale === 'ko' ? '' : `${locale}/`}${route ? `${route}/` : ''}`
+}
+function hashRoute() {
+  const route = window.location.hash.match(/^#page\/([^/?#]+)$/)?.[1]
+  return route && routeKeys[route] ? route : null
 }
 function resolveLocale(value) {
   return value === 'auto' ? deviceLanguage() : value
@@ -194,8 +201,8 @@ function applyLanguage(preference, focusHeading = false) {
 
 function renderRoute(focusHeading) {
   const match = window.location.hash.match(/^#page\/([^/?#]+)$/)
-  let route = match?.[1] || null
-  if (route && !routeKeys[route]) {
+  let route = pageLocale ? pageRoute : match?.[1] || null
+  if (!pageLocale && route && !routeKeys[route]) {
     window.history.replaceState(null, '', '#top')
     route = null
   }
@@ -235,7 +242,9 @@ function renderRoute(focusHeading) {
 let preference = savedPreference()
 // Only a choice the visitor saved earlier moves them off the Korean root; crawlers keep no storage and stay on it.
 const savedLocale = storedPreference() && resolveLocale(storedPreference())
-if (pageLocale === 'ko' && savedLocale && savedLocale !== 'ko') window.location.replace(localeUrl(savedLocale) + window.location.hash)
+if (pageLocale === 'ko' && savedLocale && savedLocale !== 'ko') window.location.replace(localeUrl(savedLocale, hashRoute() || pageRoute) + (hashRoute() ? '' : window.location.hash))
+// Older #page/... links open the matching page URL.
+else if (pageLocale && hashRoute()) window.location.replace(localeUrl(pageLocale, hashRoute()))
 applyLanguage(preference, /^#page\/(about|guide|features|faq|terms|privacy)$/.test(window.location.hash))
 document.querySelectorAll('.language-picker select').forEach((select) => {
   select.addEventListener('change', () => {
@@ -248,6 +257,10 @@ document.querySelectorAll('.language-picker select').forEach((select) => {
 })
 
 window.addEventListener('hashchange', () => {
+  if (pageLocale && hashRoute()) {
+    window.location.replace(localeUrl(pageLocale, hashRoute()))
+    return
+  }
   const routeMatch = window.location.hash.match(/^#page\/([^/?#]+)$/)
   const shouldFocus = Boolean(routeMatch && routeKeys[routeMatch[1]]) || Boolean(activeRoute && (!routeMatch || !routeKeys[routeMatch[1]]))
   setMenu(false, true)

@@ -7,7 +7,7 @@ const pages = readFileSync(new URL('./pages.js', import.meta.url), 'utf8')
 const behavior = readFileSync(new URL('./homepage.js', import.meta.url), 'utf8')
 
 // Minimal DOM boundary: these tests verify behavior, not browser layout or rendering.
-function loadHomepage({ language = 'ko-KR', saved = null, storageUnavailable = false, reduced = false, hash = '', appUrl = '/app/', pageLocale = null } = {}) {
+function loadHomepage({ language = 'ko-KR', saved = null, storageUnavailable = false, reduced = false, hash = '', appUrl = '/app/', pageLocale = null, pageRoute = '' } = {}) {
   const documentEvents = {}
   const mediaEvents = {}
   const windowEvents = {}
@@ -45,6 +45,7 @@ function loadHomepage({ language = 'ko-KR', saved = null, storageUnavailable = f
   const metas = new Map()
   metas.set('meta[name="knitpeek-app-url"]', Object.assign(element(), { content: appUrl }))
   if (pageLocale) metas.set('meta[name="knitpeek-page-locale"]', Object.assign(element(), { content: pageLocale }))
+  if (pageLocale) metas.set('meta[name="knitpeek-page-route"]', Object.assign(element(), { content: pageRoute }))
   const infoPages = ['about', 'guide', 'features', 'faq', 'terms', 'privacy'].map((infoPage) => element({ infoPage }))
   const homeContent = element()
   const headings = new Map(['hero-title', 'feature-title', 'faq-title', 'about-title', 'guide-title', 'features-page-title', 'faq-page-title', 'terms-title', 'privacy-title'].map((id) => [id, element()]))
@@ -204,16 +205,36 @@ describe('homepage behavior', () => {
   })
 
   it('moves between fixed-language pages for a chosen or saved language', () => {
-    const root = loadHomepage({ pageLocale: 'ko', hash: '#page/faq' })
+    const root = loadHomepage({ pageLocale: 'ko', hash: '#faq' })
     root.selects[0].value = 'de'
     root.selects[0].fire('change')
-    expect(root.location.assigned).toBe('/de/#page/faq')
+    expect(root.location.assigned).toBe('/de/#faq')
     expect(loadHomepage({ pageLocale: 'ko', saved: 'ja' }).location.replaced).toBe('/ja/')
     expect(loadHomepage({ pageLocale: 'en', saved: 'ja' }).location.replace).not.toHaveBeenCalled()
     const english = loadHomepage({ pageLocale: 'en' })
     english.selects[0].value = 'ko'
     english.selects[0].fire('change')
     expect(english.location.assigned).toBe('/')
+  })
+
+  it('shows the informational page named by a page URL', () => {
+    const page = loadHomepage({ language: 'en-US', pageLocale: 'ko', pageRoute: 'guide' })
+    expect(page.homeContent.hidden).toBe(true)
+    expect(page.infoPages.filter((info) => !info.hidden).map((info) => info.dataset.infoPage)).toEqual(['guide'])
+    expect(page.document.title).toBe(`${page.pageMessages.ko.navGuide} | 니트피크`)
+    expect(page.location.replace).not.toHaveBeenCalled()
+  })
+
+  it('opens page URLs for older #page links and keeps the page when changing language', () => {
+    expect(loadHomepage({ pageLocale: 'en', hash: '#page/faq' }).location.replaced).toBe('/en/faq/')
+    const page = loadHomepage({ pageLocale: 'ko', pageRoute: 'features' })
+    page.selects[0].value = 'ja'
+    page.selects[0].fire('change')
+    expect(page.location.assigned).toBe('/ja/features/')
+    expect(loadHomepage({ pageLocale: 'ko', pageRoute: 'faq', saved: 'de' }).location.replaced).toBe('/de/faq/')
+    page.location.hash = '#page/about'
+    page.windowEvents.hashchange()
+    expect(page.location.replaced).toBe('/about/')
   })
 
   it('keeps language selection usable when browser storage is unavailable', () => {

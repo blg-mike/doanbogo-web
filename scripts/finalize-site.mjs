@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const site = resolve(root, 'site')
 const app = resolve(site, 'app')
-for (const filename of ['google33404f39a80451a4.html', 'naver1f644b8cc6ed553b658077693132e8fb.html', 'robots.txt', 'sitemap.xml']) {
+for (const filename of ['google33404f39a80451a4.html', 'naver1f644b8cc6ed553b658077693132e8fb.html', 'robots.txt']) {
   await copyFile(resolve(root, 'public', filename), resolve(site, filename))
 }
 const [homepage, homepageJs, appHtml, manifest] = await Promise.all([
@@ -31,17 +31,23 @@ if (gaMeasurementId) await access(resolve(app, 'analytics.js'))
 const gaSnippet = gaMeasurementId
   ? `<script>window.KNITPEEK_GA_MEASUREMENT_ID=${JSON.stringify(gaMeasurementId)}</script><script defer src="/app/analytics.js"></script>`
   : ''
-const localizedHomepages = ['en', 'ja', 'de', 'da', 'nb', 'fi']
-if (!homepage.includes('<meta name="knitpeek-page-locale" content="ko">') || !homepage.includes('<link rel="alternate" hreflang="x-default" href="https://knitpeek.pages.dev/">')) throw new Error('Cloudflare homepage locale or hreflang links are missing.')
-const localizedHtml = await Promise.all(localizedHomepages.map(async (locale) => {
-  const page = await readFile(resolve(site, locale, 'index.html'), 'utf8')
-  if (!page.includes(`<html lang="${locale}">`) || !page.includes(`<link rel="canonical" href="https://knitpeek.pages.dev/${locale}/">`) || !page.includes(`<meta name="knitpeek-page-locale" content="${locale}">`)) throw new Error(`Localized homepage ${locale} is not configured.`)
-  return [locale, page]
+// build-homepage.mjs writes one page per locale and informational route, plus sitemap.xml.
+const homepageLocales = ['ko', 'en', 'ja', 'de', 'da', 'nb', 'fi']
+const homepageRoutes = ['', 'about', 'guide', 'features', 'faq', 'terms', 'privacy']
+const homepagePaths = homepageLocales.flatMap((locale) => homepageRoutes.map((route) => `${locale === 'ko' ? '' : `${locale}/`}${route ? `${route}/` : ''}`))
+const homepagePages = await Promise.all(homepagePaths.map(async (path) => {
+  const page = await readFile(resolve(site, path, 'index.html'), 'utf8')
+  const [locale = 'ko'] = /^(en|ja|de|da|nb|fi)\//.exec(path)?.slice(1) ?? []
+  if (!page.includes(`<html lang="${locale}">`) || !page.includes(`<link rel="canonical" href="https://knitpeek.pages.dev/${path}">`) || !page.includes(`<meta name="knitpeek-page-locale" content="${locale}">`) || !page.includes('hreflang="x-default"') || page.includes('href="#page/')) throw new Error(`Homepage page /${path} is not configured.`)
+  return [path, page]
 }))
+const sitemap = await readFile(resolve(site, 'sitemap.xml'), 'utf8')
+for (const path of homepagePaths.filter((path) => !/(terms|privacy)\/$/.test(path))) {
+  if (!sitemap.includes(`<loc>https://knitpeek.pages.dev/${path}</loc>`)) throw new Error(`sitemap.xml is missing /${path}.`)
+}
 const withAnalytics = (page) => page.replace('</head>', `  ${gaSnippet}\n</head>`).replace('</body>', `  ${analyticsSnippet}\n</body>`)
 await Promise.all([
-  writeFile(resolve(site, 'index.html'), withAnalytics(homepage), 'utf8'),
-  ...localizedHtml.map(([locale, page]) => writeFile(resolve(site, locale, 'index.html'), withAnalytics(page), 'utf8')),
+  ...homepagePages.map(([path, page]) => writeFile(resolve(site, path, 'index.html'), withAnalytics(page), 'utf8')),
   writeFile(resolve(app, 'index.html'), withAnalytics(appHtml), 'utf8'),
 ])
 await writeFile(resolve(root, 'site/_headers'), `/*

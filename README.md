@@ -5,7 +5,7 @@ React·TypeScript·Vite·PDF.js 기반 뜨개 작업 도구. 한국어는 니트
 ## 폴더
 - `src/`: 뷰어 앱(React). `homepage/`: 홈페이지 원본과 법률 문서(`homepage/legal/`).
 - `assets/`: 모든 이미지·아이콘·서체. `brand/`(로고·파비콘), `pwa/`(설치 아이콘), `homepage/`(홈페이지 사진), `viewer/`(뷰어 아이콘·배너), `fonts/`(Pretendard).
-- `public/`: 그대로 서비스하는 파일(분석 스크립트, 검색엔진 확인, robots, sitemap).
+- `public/`: 그대로 서비스하는 파일(분석 스크립트, 검색엔진 확인, robots). 배포용 `sitemap.xml`은 `scripts/build-homepage.mjs`가 생성한다.
 - `scripts/`: 홈페이지·배포 산출물 생성과 디자인시스템 검사.
 
 ## 실행·검사
