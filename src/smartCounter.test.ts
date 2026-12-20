@@ -34,8 +34,9 @@ describe('counter model', () => {
     expect(isCurrentCounterSnapshots([{ ...repeat, repeatEndRow: 10_000 }])).toBe(false)
     expect(maxCountersForType(Array.from({ length: 5 }, (_, index) => ({ ...repeat, id: 'repeat-' + index })), 'repeat')).toBe(5)
     const singleRow = { ...repeat, repeatEndRow: 1, repeatTarget: 1 }
-    expect(repeatCounterProgress(singleRow)).toMatchObject({ totalRows: 1, completedRepeats: 0, nextRow: 1, complete: false })
-    expect(repeatCounterProgress(stepRepeatCounter([singleRow], singleRow.id, 1).counters[0])).toMatchObject({ completedRepeats: 1, nextRow: null, complete: true })
+    expect(repeatCounterProgress(singleRow)).toMatchObject({ totalRows: 1, completedRepeats: 0, currentRepeat: 1, nextRow: 1, complete: false })
+    expect(repeatCounterProgress(stepRepeatCounter([singleRow], singleRow.id, 1).counters[0])).toMatchObject({ completedRepeats: 1, currentRepeat: 1, nextRow: null, complete: true })
+    expect([0, 1, 2, 9, 10].map((value) => repeatCounterProgress({ ...repeat, value })!.currentRepeat)).toEqual([1, 1, 2, 5, 5])
   })
 
   it('links repeat plus to only the selected general row counter and keeps minus independent', () => {

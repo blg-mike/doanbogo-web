@@ -5,8 +5,6 @@ import { ArrowDownUp, Bell, Check, ChevronDown, ChevronLeft, ChevronUp, Copy, Gr
 import type { CounterKind, CounterSnapshot, CounterTimerLinkMode, PatternGuide, ViewerSnapshot } from './types'
 import { MAX_COUNTER_ROW, MAX_COUNTERS_PER_TYPE, counterAlertState, createCounter, duplicateCounterSnapshot, maxCountersForType, repeatCounterProgress, repeatCounterStepBlock, setPatternCounterStartRow, taskSchedule } from './smartCounter'
 import { repeatCounterBlockLabel } from './counterAlertText'
-import { ColorPresetButtons } from './ColorPresetButtons'
-import { ANNOTATION_COLOR_PRESETS } from './designTokens'
 import { canStartCounterPopoverDrag, COUNTER_POPOVER_LONG_PRESS_MS, getCounterPopoverDragPosition, shouldCancelCounterPopoverLongPress } from './counterPopoverDrag'
 import { getDefaultViewerPopupSize, getViewerPopupSize, getViewerPopupSizeClass, readViewerPopupAvailableBounds, type ViewerPopupRect } from './viewerPopupResize'
 import { readViewerToolSize, saveViewerToolSize, type ViewerToolSize } from './viewerToolSizes'
@@ -23,7 +21,7 @@ const kindLabels: Record<CounterKind, LocaleKey> = { simple: '자유 카운터',
 function counterSummary(counter: CounterSnapshot) {
   if (counter.kind === 'simple') return formatNumber(counter.value) + t('단')
   if (counter.kind === 'task') return formatNumber(counter.completedCount ?? 0) + '/' + formatNumber(counter.total ?? 0) + t('회')
-  if (counter.kind === 'repeat') return formatNumber(repeatCounterProgress(counter)?.completedRepeats ?? 0) + '/' + formatNumber(counter.repeatTarget ?? 1) + t('회')
+  if (counter.kind === 'repeat') return formatNumber(repeatCounterProgress(counter)?.currentRepeat ?? 1) + '/' + formatNumber(counter.repeatTarget ?? 1) + t('회')
   return formatNumber(counter.patternRow ?? 1) + '/' + formatNumber(counter.repeatLength ?? 1) + t('단')
 }
 
@@ -31,7 +29,7 @@ function AnimatedCounterSummary({ counter }: { counter: CounterSnapshot }) {
   const number = (value: number) => <AnimatedNumber value={value} format={formatNumber} resetKey={counter.id} aria-hidden="true" />
   if (counter.kind === 'simple') return <>{number(counter.value)}{t('단')}</>
   if (counter.kind === 'task') return <>{number(counter.completedCount ?? 0)}/{formatNumber(counter.total ?? 0)}{t('회')}</>
-  if (counter.kind === 'repeat') return <>{number(repeatCounterProgress(counter)?.completedRepeats ?? 0)}/{formatNumber(counter.repeatTarget ?? 1)}{t('회')}</>
+  if (counter.kind === 'repeat') return <>{number(repeatCounterProgress(counter)?.currentRepeat ?? 1)}/{formatNumber(counter.repeatTarget ?? 1)}{t('회')}</>
   return <>{number(counter.patternRow ?? 1)}/{formatNumber(counter.repeatLength ?? 1)}{t('단')}</>
 }
 
@@ -248,7 +246,6 @@ function CounterEditor({ counter, counters, isNew = false, portal = true, inline
           })}
         </section>}
         <label className="counter-settings-field">{t("이름")}<input required maxLength={100} autoFocus value={draft.name} onChange={(event) => set('name', event.currentTarget.value)} /></label>
-        <label className="counter-settings-field">{t("표시 색상")}<ColorPresetButtons label={t("카운터 색상")} className="counter-color-presets" presets={ANNOTATION_COLOR_PRESETS} includeCurrentColor={false} value={draft.color} onChange={(color) => setAndSave('color', color)} /></label>
         {draft.kind === 'simple' && <>
           <label className="counter-settings-field">{t("현재 숫자")}<input type="number" min="0" max={MAX_COUNTER_ROW} value={draft.value} onChange={(event) => set('value', Number(event.currentTarget.value))} /></label>
         </>}
@@ -297,7 +294,7 @@ function CounterEditor({ counter, counters, isNew = false, portal = true, inline
             const progress = repeatCounterProgress(draft)
             return progress && <div className="counter-repeat-preview" aria-live="polite">
               <strong>{t('반복 {start}~{end}단 × {target}회', { start: formatNumber(progress.startRow), end: formatNumber(progress.endRow), target: formatNumber(progress.target) })}</strong>
-              <span>{t('완료 반복 {completed} / {target}회', { completed: formatNumber(progress.completedRepeats), target: formatNumber(progress.target) })}</span>
+              <span>{t('현재 반복 {current} / {target}회', { current: formatNumber(progress.currentRepeat), target: formatNumber(progress.target) })}</span>
               <span>{progress.complete ? t('목표 반복 완료') : t('현재 {row}단 진행 예정', { row: formatNumber(progress.nextRow ?? progress.startRow) })}</span>
               <span>{t('총 {completed} / {total}단 완료', { completed: formatNumber(progress.completedRows), total: formatNumber(progress.totalRows) })}</span>
             </div>
@@ -612,7 +609,7 @@ function CounterSettings({ view, snapshot, counters, timerLinkMode, onSave, onTi
         <strong>{counter.name}</strong>
         {repeat ? <>
           <small>{t('반복 {start}~{end}단 × {target}회', { start: formatNumber(repeat.startRow), end: formatNumber(repeat.endRow), target: formatNumber(repeat.target) })}</small>
-          <small><AnimatedCounterMessage counterId={counter.id} message="완료 반복 {completed} / {target}회" animatedKey="completed" animatedValue={repeat.completedRepeats} values={{ target: formatNumber(repeat.target) }} /> · {repeat.complete ? t('목표 반복 완료') : <AnimatedCounterMessage counterId={counter.id} message="현재 {row}단 진행 예정" animatedKey="row" animatedValue={repeat.nextRow ?? repeat.startRow} />}</small>
+          <small><AnimatedCounterMessage counterId={counter.id} message="현재 반복 {current} / {target}회" animatedKey="current" animatedValue={repeat.currentRepeat} values={{ target: formatNumber(repeat.target) }} /> · {repeat.complete ? t('목표 반복 완료') : <AnimatedCounterMessage counterId={counter.id} message="현재 {row}단 진행 예정" animatedKey="row" animatedValue={repeat.nextRow ?? repeat.startRow} />}</small>
           <small><AnimatedCounterMessage counterId={counter.id} message="총 {completed} / {total}단 완료" animatedKey="completed" animatedValue={repeat.completedRows} values={{ total: formatNumber(repeat.totalRows) }} /></small>
           <small>{base?.kind === 'simple' ? base.name : t('연동 안 함')}</small>
           {blockedLabel && <small role="status">{blockedLabel}</small>}

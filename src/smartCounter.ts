@@ -256,7 +256,7 @@ export function repeatCounterProgress(counter: CounterSnapshot) {
   const totalRows = rangeLength * target
   const completedRows = Math.min(counter.value, totalRows)
   const complete = completedRows >= totalRows
-  return { startRow, endRow, target, rangeLength, totalRows, completedRows, completedRepeats: Math.floor(completedRows / rangeLength), nextRow: complete ? null : startRow + completedRows % rangeLength, complete }
+  return { startRow, endRow, target, rangeLength, totalRows, completedRows, completedRepeats: Math.floor(completedRows / rangeLength), currentRepeat: Math.min(target, Math.floor(completedRows / rangeLength) + 1), nextRow: complete ? null : startRow + completedRows % rangeLength, complete }
 }
 
 export type RepeatCounterStepBlockReason = 'missing' | 'minimum' | 'complete' | 'missing-base' | 'base-complete' | 'base-limit'

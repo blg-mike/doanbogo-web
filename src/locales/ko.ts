@@ -1303,7 +1303,7 @@ export const ko = {
   "일반 카운터 연동": "일반 카운터 연동",
   "선택한 일반 카운터 숫자만 올립니다. 반복에서 −를 눌러도 일반 단수는 줄지 않습니다.": "선택한 일반 카운터 숫자만 올립니다. 반복에서 −를 눌러도 일반 단수는 줄지 않습니다.",
   "반복 {start}~{end}단 × {target}회": "반복 {start}~{end}단 × {target}회",
-  "완료 반복 {completed} / {target}회": "완료 반복 {completed} / {target}회",
+  "현재 반복 {current} / {target}회": "현재 반복 {current} / {target}회",
   "현재 {row}단 진행 예정": "현재 {row}단 진행 예정",
   "총 {completed} / {total}단 완료": "총 {completed} / {total}단 완료",
   "목표 반복 완료": "목표 반복 완료",

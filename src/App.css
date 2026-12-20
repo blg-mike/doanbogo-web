@@ -458,15 +458,12 @@ html.viewer-viewport-locked .viewer-shell { height: 100dvh; min-height: 0; flex:
 .progress-line-menu .progress-delete-action { color: var(--color-danger); }
 .progress-line-menu .progress-delete-action .progress-menu-icon { color: inherit; }
 .progress-color-presets { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.counter-color-presets { width: max-content; display: grid; grid-template-columns: repeat(5, var(--tool-control-size, 44px)); gap: 0; }
 .annotation-color-presets { width: max-content; display: grid; grid-template-columns: repeat(5, 44px); gap: 0; padding: 0; }
 .progress-color-presets { justify-content: flex-start; gap: 4px; padding: 7px; }
-.progress-color-presets button, .counter-color-presets button { width: 26px; height: 26px; flex: 0 0 26px; padding: 0; border: 2px solid var(--color-surface); border-radius: 50%; box-shadow: 0 0 0 1px var(--color-border); cursor: pointer; }
-.counter-color-presets button { padding: 2px; background-clip: content-box; }
+.progress-color-presets button { width: 26px; height: 26px; flex: 0 0 26px; padding: 0; border: 2px solid var(--color-surface); border-radius: 50%; box-shadow: 0 0 0 1px var(--color-border); cursor: pointer; }
 .annotation-color-presets button { width: 44px; height: 44px; flex: 0 0 44px; padding: 7px; border: 2px solid var(--color-surface); border-radius: 50%; background-clip: content-box; box-shadow: 0 0 0 1px var(--color-border); cursor: pointer; }
 .progress-color-presets button { width: 24px; height: 24px; flex-basis: 24px; }
-.progress-color-presets button[aria-pressed="true"], .annotation-color-presets button[aria-pressed="true"], .counter-color-presets button[aria-pressed="true"] { outline: 2px solid var(--color-primary); outline-offset: 2px; }
-.counter-color-presets { min-height: 36px; }
+.progress-color-presets button[aria-pressed="true"], .annotation-color-presets button[aria-pressed="true"] { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .progress-line-menu > label:has(input[type="range"]) { display: grid; grid-template-columns: auto minmax(0, 1fr); }
 .progress-line-menu input[type="range"] { width: 100%; min-width: 0; min-height: 44px; accent-color: var(--color-primary); touch-action: pan-x; }
 .progress-line-menu input[type="range"]:disabled { cursor: not-allowed; opacity: .45; }
@@ -1615,7 +1612,6 @@ html.viewer-viewport-locked .viewer-shell { height: 100dvh; min-height: 0; flex:
   background: var(--color-surface);
 }
 .counter-settings-modal input[type="color"] { width: 44px; height: 44px; min-height: 44px; border-color: var(--color-border); border-radius: 8px; background: var(--color-surface); }
-.counter-settings-modal .counter-color-presets button { width: 44px; height: 44px; flex-basis: 44px; }
 .counter-settings-modal .counter-settings-choice { color: var(--color-text-secondary); }
 .counter-settings-modal .counter-settings-choice button { min-width: 54px; min-height: 44px; border-color: var(--color-border); border-radius: 8px; color: var(--color-secondary); background: var(--color-surface); }
 .counter-settings-modal .counter-settings-choice button.selected { border-color: var(--color-primary); color: var(--color-primary); background: var(--color-primary-soft); }

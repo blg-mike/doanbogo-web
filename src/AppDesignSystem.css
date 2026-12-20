@@ -274,7 +274,6 @@
 .number-counter-panel .counter-management-mode-button { min-width: var(--tool-control-size); min-height: var(--tool-control-size); }
 .number-counter-panel .counter-main-repeat-actions .counter-repeat-step { width: var(--tool-control-size); min-width: var(--tool-control-size); height: var(--tool-control-size); flex-basis: var(--tool-control-size); }
 .number-counter-panel :is(.counter-item-menu-trigger, .counter-order-handle, .counter-item-delete) { width: var(--tool-control-size); min-width: var(--tool-control-size); height: var(--tool-control-size); }
-.number-counter-panel .counter-color-presets button { width: var(--tool-control-size); height: var(--tool-control-size); flex-basis: var(--tool-control-size); padding: 10px; }
 
 /* Keep counter choices flat; inputs and the floating popup retain their surfaces. */
 .number-counter-panel :is(.counter-main-design-section, .counter-main-aux-section, .counter-panel-settings .counter-global-section) {
@@ -811,7 +810,6 @@
   .number-counter-panel[data-popup-size] .counter-popover-body { font-size: 13px; }
   .number-counter-panel[data-popup-size] .counter-popover-body :is(button, summary, input:not([type="checkbox"]):not([type="radio"]):not([type="color"]), select, textarea) { font-size: 13px; }
   .number-counter-panel[data-popup-size] .counter-popover-footer { font-size: var(--tool-font-12); }
-  .number-counter-panel .counter-color-presets button { padding: 7px; }
 }
 
 .text-style-toolbar .text-style-color,
