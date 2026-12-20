@@ -3315,7 +3315,7 @@ export default function Viewer() {
                         : counter.kind === 'pattern'
                           ? <><AnimatedNumber value={counter.patternRow ?? 1} format={formatNumber} resetKey={`${id}-${counter.id}`} />/{formatNumber(counter.repeatLength ?? 1)}</>
                           : counter.kind === 'repeat'
-                            ? <>{repeatProgress && repeatProgress.nextRow !== null && <><AnimatedNumber value={repeatProgress.nextRow} format={(row) => t('지금 {row}단', { row: formatNumber(row) })} resetKey={`${id}-${counter.id}-row`} />{' · '}</>}<AnimatedNumber value={repeatProgress?.currentRepeat ?? 1} format={formatNumber} resetKey={`${id}-${counter.id}`} />/{formatNumber(repeatProgress?.target ?? 1)}{t('회')}</>
+                            ? <>{repeatProgress && repeatProgress.nextRow !== null && <><AnimatedNumber value={repeatProgress.nextRow} format={(row) => t('{row}단', { row: formatNumber(row) })} resetKey={`${id}-${counter.id}-row`} />{' · '}</>}<AnimatedNumber value={repeatProgress?.currentRepeat ?? 1} format={formatNumber} resetKey={`${id}-${counter.id}`} />/{formatNumber(repeatProgress?.target ?? 1)}{t('회')}</>
                             : <><AnimatedNumber value={counter.value} format={formatNumber} resetKey={`${id}-${counter.id}`} />{unitLabel}</>}
                     </span></span>
                     {!linkedRepeat && <CounterStepButton className="viewer-mini-counter-step" label={`${counter.name} · ${t('보조 카운터 늘리기')}`} title={repeatBlock ? repeatCounterBlockLabel(repeatBlock) ?? undefined : undefined} disabled={counterActionSaving || increaseDisabled} onStep={() => step(1)}><Plus size={18} /></CounterStepButton>}
