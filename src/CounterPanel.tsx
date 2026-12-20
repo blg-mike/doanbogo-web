@@ -21,7 +21,11 @@ const kindLabels: Record<CounterKind, LocaleKey> = { simple: '자유 카운터',
 function counterSummary(counter: CounterSnapshot) {
   if (counter.kind === 'simple') return formatNumber(counter.value) + t('단')
   if (counter.kind === 'task') return formatNumber(taskCounterCurrent(counter)) + '/' + formatNumber(counter.total ?? 0) + t('회')
-  if (counter.kind === 'repeat') return formatNumber(repeatCounterProgress(counter)?.currentRepeat ?? 1) + '/' + formatNumber(counter.repeatTarget ?? 1) + t('회')
+  if (counter.kind === 'repeat') {
+    const progress = repeatCounterProgress(counter)!
+    const rounds = formatNumber(progress.currentRepeat) + '/' + formatNumber(progress.target) + t('회')
+    return progress.nextRow === null ? rounds : t('지금 {row}단', { row: formatNumber(progress.nextRow) }) + ' · ' + rounds
+  }
   return formatNumber(counter.patternRow ?? 1) + '/' + formatNumber(counter.repeatLength ?? 1) + t('단')
 }
 
@@ -295,7 +299,7 @@ function CounterEditor({ counter, counters, isNew = false, portal = true, inline
             return progress && <div className="counter-repeat-preview" aria-live="polite">
               <strong>{t('반복 {start}~{end}단 × {target}회', { start: formatNumber(progress.startRow), end: formatNumber(progress.endRow), target: formatNumber(progress.target) })}</strong>
               <span>{t('현재 반복 {current} / {target}회', { current: formatNumber(progress.currentRepeat), target: formatNumber(progress.target) })}</span>
-              <span>{progress.complete ? t('목표 반복 완료') : t('현재 {row}단 진행 예정', { row: formatNumber(progress.nextRow ?? progress.startRow) })}</span>
+              <span>{progress.complete ? t('목표 반복 완료') : t('지금 {row}단', { row: formatNumber(progress.nextRow ?? progress.startRow) })}</span>
               <span>{t('총 {completed} / {total}단 완료', { completed: formatNumber(progress.completedRows), total: formatNumber(progress.totalRows) })}</span>
             </div>
           })()}
@@ -609,7 +613,8 @@ function CounterSettings({ view, snapshot, counters, timerLinkMode, onSave, onTi
         <strong>{counter.name}</strong>
         {repeat ? <>
           <small>{t('반복 {start}~{end}단 × {target}회', { start: formatNumber(repeat.startRow), end: formatNumber(repeat.endRow), target: formatNumber(repeat.target) })}</small>
-          <small><AnimatedCounterMessage counterId={counter.id} message="현재 반복 {current} / {target}회" animatedKey="current" animatedValue={repeat.currentRepeat} values={{ target: formatNumber(repeat.target) }} /> · {repeat.complete ? t('목표 반복 완료') : <AnimatedCounterMessage counterId={counter.id} message="현재 {row}단 진행 예정" animatedKey="row" animatedValue={repeat.nextRow ?? repeat.startRow} />}</small>
+          <strong>{repeat.complete ? t('목표 반복 완료') : <AnimatedCounterMessage counterId={counter.id} message="지금 {row}단" animatedKey="row" animatedValue={repeat.nextRow ?? repeat.startRow} />}</strong>
+          <small><AnimatedCounterMessage counterId={counter.id} message="현재 반복 {current} / {target}회" animatedKey="current" animatedValue={repeat.currentRepeat} values={{ target: formatNumber(repeat.target) }} /></small>
           <small><AnimatedCounterMessage counterId={counter.id} message="총 {completed} / {total}단 완료" animatedKey="completed" animatedValue={repeat.completedRows} values={{ total: formatNumber(repeat.totalRows) }} /></small>
           <small>{base?.kind === 'simple' ? base.name : t('연동 안 함')}</small>
           {blockedLabel && <small role="status">{blockedLabel}</small>}
