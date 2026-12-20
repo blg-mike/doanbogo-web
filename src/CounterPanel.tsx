@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { createPortal } from 'react-dom'
 import { ArrowDownUp, Bell, Check, ChevronDown, ChevronLeft, ChevronUp, Copy, GripVertical, Hash, Minus, MoreHorizontal, MoveDiagonal, Pin, PinOff, Plus, Repeat, Repeat2, RotateCcw, Settings, Trash2, Vibrate, Volume2, X } from 'lucide-react'
 import type { CounterKind, CounterSnapshot, CounterTimerLinkMode, PatternGuide, ViewerSnapshot } from './types'
-import { MAX_COUNTER_ROW, MAX_COUNTERS_PER_TYPE, counterAlertState, createCounter, duplicateCounterSnapshot, maxCountersForType, repeatCounterProgress, repeatCounterStepBlock, setPatternCounterStartRow, taskSchedule } from './smartCounter'
+import { MAX_COUNTER_ROW, MAX_COUNTERS_PER_TYPE, counterAlertState, createCounter, duplicateCounterSnapshot, maxCountersForType, repeatCounterProgress, repeatCounterStepBlock, setPatternCounterStartRow, taskCounterCurrent, taskSchedule } from './smartCounter'
 import { repeatCounterBlockLabel } from './counterAlertText'
 import { canStartCounterPopoverDrag, COUNTER_POPOVER_LONG_PRESS_MS, getCounterPopoverDragPosition, shouldCancelCounterPopoverLongPress } from './counterPopoverDrag'
 import { getDefaultViewerPopupSize, getViewerPopupSize, getViewerPopupSizeClass, readViewerPopupAvailableBounds, type ViewerPopupRect } from './viewerPopupResize'
@@ -20,7 +20,7 @@ const kinds: CounterKind[] = ['simple', 'pattern', 'task', 'repeat']
 const kindLabels: Record<CounterKind, LocaleKey> = { simple: '자유 카운터', pattern: '무늬 카운터', task: '줄임·늘림 카운터', repeat: '반복 카운터' }
 function counterSummary(counter: CounterSnapshot) {
   if (counter.kind === 'simple') return formatNumber(counter.value) + t('단')
-  if (counter.kind === 'task') return formatNumber(counter.completedCount ?? 0) + '/' + formatNumber(counter.total ?? 0) + t('회')
+  if (counter.kind === 'task') return formatNumber(taskCounterCurrent(counter)) + '/' + formatNumber(counter.total ?? 0) + t('회')
   if (counter.kind === 'repeat') return formatNumber(repeatCounterProgress(counter)?.currentRepeat ?? 1) + '/' + formatNumber(counter.repeatTarget ?? 1) + t('회')
   return formatNumber(counter.patternRow ?? 1) + '/' + formatNumber(counter.repeatLength ?? 1) + t('단')
 }
@@ -28,7 +28,7 @@ function counterSummary(counter: CounterSnapshot) {
 function AnimatedCounterSummary({ counter }: { counter: CounterSnapshot }) {
   const number = (value: number) => <AnimatedNumber value={value} format={formatNumber} resetKey={counter.id} aria-hidden="true" />
   if (counter.kind === 'simple') return <>{number(counter.value)}{t('단')}</>
-  if (counter.kind === 'task') return <>{number(counter.completedCount ?? 0)}/{formatNumber(counter.total ?? 0)}{t('회')}</>
+  if (counter.kind === 'task') return <>{number(taskCounterCurrent(counter))}/{formatNumber(counter.total ?? 0)}{t('회')}</>
   if (counter.kind === 'repeat') return <>{number(repeatCounterProgress(counter)?.currentRepeat ?? 1)}/{formatNumber(counter.repeatTarget ?? 1)}{t('회')}</>
   return <>{number(counter.patternRow ?? 1)}/{formatNumber(counter.repeatLength ?? 1)}{t('단')}</>
 }
@@ -208,7 +208,7 @@ function CounterEditor({ counter, counters, isNew = false, portal = true, inline
     if (maxCountersForType(counters, kind) >= MAX_COUNTERS_PER_TYPE) return
     const replacement = createCounter(kind, t(kindLabels[kind]))
     const next: CounterSnapshot = kind === 'simple'
-      ? { ...replacement, id: draft.id, value: 0 }
+      ? { ...replacement, id: draft.id }
       : kind === 'pattern'
         ? { ...replacement, id: draft.id, ...(defaultBase ? { linkedToId: defaultBase.id, currentRow: defaultBase.value, startRow: defaultBase.value } : {}), repeatLength: 8 }
         : kind === 'task'
@@ -300,7 +300,7 @@ function CounterEditor({ counter, counters, isNew = false, portal = true, inline
             </div>
           })()}
           <label className="counter-settings-field">{t('일반 카운터 연동')}<select value={repeatLinkedToId} onChange={(event) => { repeatLinkedToIdRef.current = event.currentTarget.value; setRepeatLinkedToId(repeatLinkedToIdRef.current); set('repeatLinkedToId', repeatLinkedToIdRef.current || undefined); if (!isNew) void saveDraft(false) }}><option value="">{t('연동 안 함')}</option>{rowBases.map((base) => <option key={base.id} value={base.id}>{base.name}{t(' · 현재 ')}{base.value}{t('단')}</option>)}</select></label>
-          <p className="counter-link-note">{t('선택한 일반 카운터 숫자만 올립니다. 반복에서 −를 눌러도 일반 단수는 줄지 않습니다.')}</p>
+          <p className="counter-link-note">{t('일반 카운터를 연동하면 그 카운터의 +/−에 맞춰 반복 숫자가 자동으로 바뀝니다.')}</p>
         </>}
         {draft.kind === 'simple' && draft.unit === 'row' && !draft.linkedToId && <section className="counter-link-editor"><strong>{t("이 단 완료와 함께 진행")}</strong><span>{t("현재 숫자는 유지되고 다음 완료부터 적용됩니다.")}</span>{counters.filter((item) => item.id !== draft.id && item.kind !== 'repeat' && (!item.linkedToId || item.linkedToId === draft.id) && (!counters.some((child) => child.linkedToId === item.id) || item.linkedToId === draft.id)).map((item) => <label key={item.id}><input type="checkbox" checked={selectedMembers.has(item.id)} onChange={(event) => { const next = new Set(selectedMembersRef.current); if (event.currentTarget.checked) next.add(item.id); else next.delete(item.id); selectedMembersRef.current = next; setSelectedMembers(next); dirtyRef.current = true; setError(''); if (!isNew) void saveDraft(false) }} />{item.name} · {t(kindLabels[item.kind])}</label>)}</section>}
         {draft.kind !== 'repeat' && !(draft.kind === 'simple' && draft.unit === 'row' && !draft.linkedToId) && <label className="counter-settings-field">{t("함께 진행할 기준 단")}<select value={linkedToId} onChange={(event) => { linkedToIdRef.current = event.currentTarget.value; setLinkedToId(linkedToIdRef.current); set('linkedToId', linkedToIdRef.current || undefined); if (!isNew) void saveDraft(false) }}><option value="">{t("연동 안 함")}</option>{rowBases.map((base) => <option key={base.id} value={base.id}>{base.name}{t(" · 현재 ")}{base.value}{t("단")}</option>)}</select></label>}
@@ -615,8 +615,8 @@ function CounterSettings({ view, snapshot, counters, timerLinkMode, onSave, onTi
           {blockedLabel && <small role="status">{blockedLabel}</small>}
         </> : <small>{t(kindLabels[counter.kind])} · <AnimatedCounterSummary counter={counter} /></small>}
       </button>
-      {counter.kind === 'repeat' && managementMode === 'normal' && <div className="counter-main-repeat-actions"><CounterStepButton className="counter-repeat-step" label={t('반복 단 줄이기')} disabled={saving || counterActionSaving || counter.value <= 0} onStep={() => onRepeatStep(counter.id, -1)}><Minus size={20} /></CounterStepButton><CounterStepButton className="counter-repeat-step" label={t('반복 단 늘리기')} title={blockedLabel} disabled={saving || counterActionSaving || repeat?.complete === true} onStep={() => onRepeatStep(counter.id, 1)}><Plus size={20} /></CounterStepButton></div>}
-      {counter.kind !== 'repeat' && managementMode === 'normal' && <div className="counter-main-repeat-actions"><CounterStepButton className="counter-repeat-step" label={t('보조 카운터 줄이기')} disabled={saving || counterActionSaving || (counter.kind === 'simple' ? counter.value <= 0 : counter.kind === 'task' ? (counter.completedCount ?? 0) <= 0 : false)} onStep={() => onCounterStep(counter.id, -1)}><Minus size={20} /></CounterStepButton><CounterStepButton className="counter-repeat-step" label={t('보조 카운터 늘리기')} disabled={saving || counterActionSaving || counter.kind === 'task' && (counter.completedCount ?? 0) >= (counter.total ?? 0)} onStep={() => onCounterStep(counter.id, 1)}><Plus size={20} /></CounterStepButton></div>}
+      {counter.kind === 'repeat' && !counter.repeatLinkedToId && managementMode === 'normal' && <div className="counter-main-repeat-actions"><CounterStepButton className="counter-repeat-step" label={t('반복 단 줄이기')} disabled={saving || counterActionSaving || counter.value <= 0} onStep={() => onRepeatStep(counter.id, -1)}><Minus size={20} /></CounterStepButton><CounterStepButton className="counter-repeat-step" label={t('반복 단 늘리기')} title={blockedLabel} disabled={saving || counterActionSaving || repeat?.complete === true} onStep={() => onRepeatStep(counter.id, 1)}><Plus size={20} /></CounterStepButton></div>}
+      {counter.kind !== 'repeat' && managementMode === 'normal' && <div className="counter-main-repeat-actions"><CounterStepButton className="counter-repeat-step" label={t('보조 카운터 줄이기')} disabled={saving || counterActionSaving || (counter.kind === 'simple' ? counter.value <= 1 : counter.kind === 'task' ? (counter.completedCount ?? 0) <= 0 : false)} onStep={() => onCounterStep(counter.id, -1)}><Minus size={20} /></CounterStepButton><CounterStepButton className="counter-repeat-step" label={t('보조 카운터 늘리기')} disabled={saving || counterActionSaving || counter.kind === 'task' && (counter.completedCount ?? 0) >= (counter.total ?? 0)} onStep={() => onCounterStep(counter.id, 1)}><Plus size={20} /></CounterStepButton></div>}
       {managementMode === 'edit' && <button type="button" className="counter-item-delete" aria-label={t('카운터 삭제: {name}', { name: counter.name })} onClick={() => void deleteSelectedCounters([counter.id])}><Trash2 size={17} /></button>}
       {managementMode === 'normal' && <div className="counter-item-menu-anchor"><button type="button" className="counter-item-menu-trigger" aria-label={`${counter.name} · ${t('더보기')}`} aria-expanded={menuCounterId === counter.id} onClick={() => menuCounterId === counter.id ? closeCounterMenu(true) : openCounterMenu(counter.id)} onKeyDown={closeCounterMenuOnEscape}><MoreHorizontal size={19} /></button>{(menuCounterId === counter.id || exitingMenuCounterId === counter.id) && <div className={'counter-item-menu' + (exitingMenuCounterId === counter.id && menuCounterId !== counter.id ? ' is-exiting' : '')} aria-hidden={exitingMenuCounterId === counter.id && menuCounterId !== counter.id ? true : undefined} inert={exitingMenuCounterId === counter.id && menuCounterId !== counter.id ? true : undefined} role="menu" onKeyDown={closeCounterMenuOnEscape} onAnimationEnd={(event) => { if (event.target === event.currentTarget && event.animationName === 'ui-surface-exit') finishMenuExit(counter.id) }}><button type="button" role="menuitem" onClick={(event) => { closeCounterMenu(true); const trigger = event.currentTarget.closest('.counter-item-menu-anchor')?.querySelector<HTMLButtonElement>('.counter-item-menu-trigger'); onEdit(counter, trigger ?? event.currentTarget) }}><Settings size={15} />{t('설정 수정')}</button><button type="button" role="menuitem" disabled={maxCountersForType(counters, counter.kind) >= MAX_COUNTERS_PER_TYPE} onClick={() => { closeCounterMenu(true); void onDuplicate(counter).then((saved) => setManagementError(saved ? '' : t('카운터 복제에 실패했습니다.'))) }}><Copy size={15} />{t('복제')}</button><button type="button" role="menuitem" onClick={() => { closeCounterMenu(true); void deleteSelectedCounters([counter.id]) }}><Trash2 size={15} />{t('삭제')}</button></div>}</div>}
       {swipedCounterId === counter.id && managementMode === 'normal' && <button type="button" className="counter-swipe-delete" onClick={() => void deleteSelectedCounters([counter.id])}>{t('삭제')}</button>}
@@ -1146,7 +1146,7 @@ export default function CounterPanel({
     if (!kind) return
     const counter = createCounter(kind, t(kindLabels[kind]))
     const initialized = kind === 'simple'
-      ? { ...counter, value: 0 }
+      ? counter
       : kind === 'pattern'
         ? { ...counter, linkedToId: activeBase?.id, currentRow, startRow: currentRow, patternRow: 1, repeatLength: 8 }
         : kind === 'task'

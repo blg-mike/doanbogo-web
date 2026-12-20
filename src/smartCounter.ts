@@ -259,6 +259,11 @@ export function repeatCounterProgress(counter: CounterSnapshot) {
   return { startRow, endRow, target, rangeLength, totalRows, completedRows, completedRepeats: Math.floor(completedRows / rangeLength), currentRepeat: Math.min(target, Math.floor(completedRows / rangeLength) + 1), nextRow: complete ? null : startRow + completedRows % rangeLength, complete }
 }
 
+/** 줄임·늘림 카운터에 표시하는 1부터 세는 현재 회차. 목표 회차를 넘지 않는다. */
+export function taskCounterCurrent(counter: CounterSnapshot) {
+  return Math.max(1, Math.min(counter.total ?? 1, (counter.completedCount ?? 0) + 1))
+}
+
 export type RepeatCounterStepBlockReason = 'missing' | 'minimum' | 'complete' | 'missing-base' | 'base-complete' | 'base-limit'
 
 export function repeatCounterStepBlock(counters: CounterSnapshot[], counterId: string, direction: -1 | 1): RepeatCounterStepBlockReason | null {
@@ -291,9 +296,17 @@ export function stepAuxiliaryCounter(counters: CounterSnapshot[], counterId: str
   const selected = counters.find((counter) => counter.id === counterId)
   if (!selected || selected.kind === 'repeat') return { counters, blocked: 'missing' as const }
   if (selected.kind === 'simple') {
-    const value = Math.max(0, Math.min(MAX_COUNTER_ROW, selected.value + direction))
-    if (value === selected.value) return { counters, blocked: direction < 0 ? 'minimum' as const : 'maximum' as const }
-    return { counters: counters.map((counter) => counter.id === selected.id ? { ...counter, value } : counter), blocked: null }
+    if (direction < 0 && selected.value <= 1) return { counters, blocked: 'minimum' as const }
+    const value = Math.min(MAX_COUNTER_ROW, selected.value + direction)
+    if (value === selected.value) return { counters, blocked: 'maximum' as const }
+    return {
+      counters: counters.map((counter) => {
+        if (counter.id === selected.id) return { ...counter, value }
+        const progress = counter.kind === 'repeat' && counter.repeatLinkedToId === selected.id ? repeatCounterProgress(counter) : null
+        return progress ? { ...counter, value: Math.max(0, Math.min(progress.totalRows, counter.value + direction)) } : counter
+      }),
+      blocked: null,
+    }
   }
   if (selected.kind === 'pattern') {
     const length = selected.repeatLength ?? 1
@@ -343,7 +356,7 @@ export function stepAuxiliaryCounter(counters: CounterSnapshot[], counterId: str
 
 export function duplicateCounterSnapshot(counter: CounterSnapshot, name: string): CounterSnapshot {
   const copy = { ...counter, id: crypto.randomUUID(), name, pinned: false }
-  if (counter.kind === 'simple') return { ...copy, value: 0 }
+  if (counter.kind === 'simple') return { ...copy, value: 1 }
   if (counter.kind === 'pattern') return { ...copy, value: 1, currentRow: 1, patternRow: 1, instructions: counter.instructions?.map((item) => ({ ...item })) }
   if (counter.kind === 'task') return { ...copy, value: 0, completedCount: 0, currentRow: 1, nextTaskRow: counter.firstTaskRow ?? 1, taskRecords: [] }
   return { ...copy, value: 0 }

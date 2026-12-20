@@ -23,28 +23,18 @@ interface Props {
   /** 저장 실패 시 false. 시트는 입력을 유지한다. */
   onSave: (guide: PatternGuide | null) => Promise<boolean>
   onClose: () => void
-  /** 업로드 후 자동으로 읽어 둔 도안 글. 사이즈가 여럿이면 사이즈 고르기부터 시작한다. */
-  initialOffer?: { lines: PatternLine[]; sizes: string[] }
-  /** 바로 켜기에 실패해 시트로 넘어왔을 때 보여줄 안내 */
-  initialMessage?: string
 }
 
 const counterLabel = (counter: CounterSnapshot) => counter.name
 
-export default function PatternGuideSheet({ documentId, guide, counters, mainCounterId, onSave, onClose, initialOffer, initialMessage }: Props) {
-  // 사이즈가 하나인 제안은 검토 화면에서 시작한다(바로 켜기에 실패했거나 연결할 카운터가 없을 때).
-  const [initialResult] = useState(() => {
-    if (!initialOffer || initialOffer.sizes.length > 1) return null
-    const result = parsePattern(initialOffer.lines, { sizeIndex: 0 })
-    return result.parts.length ? result : null
-  })
-  const [stage, setStage] = useState<Stage>(() => initialOffer && initialOffer.sizes.length > 1 ? { kind: 'size', lines: initialOffer.lines, sizes: initialOffer.sizes } : initialResult ? { kind: 'review', result: initialResult } : guide ? { kind: 'edit' } : { kind: 'start' })
-  const [text, setText] = useState(() => initialResult ? patternToText(initialResult.parts) : guide ? patternToText(guide.parts) : '')
-  const [message, setMessage] = useState(initialMessage ?? '')
+export default function PatternGuideSheet({ documentId, guide, counters, mainCounterId, onSave, onClose }: Props) {
+  const [stage, setStage] = useState<Stage>(() => guide ? { kind: 'edit' } : { kind: 'start' })
+  const [text, setText] = useState(() => guide ? patternToText(guide.parts) : '')
+  const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
   const [counterId, setCounterId] = useState(() => guide?.counterId ?? mainCounterId ?? counters[0]?.id ?? '')
-  const [size, setSize] = useState(initialResult?.size ?? guide?.size ?? '')
-  const [sizes, setSizes] = useState<string[]>(initialResult?.sizes ?? guide?.sizes ?? [])
+  const [size, setSize] = useState(guide?.size ?? '')
+  const [sizes, setSizes] = useState<string[]>(guide?.sizes ?? [])
   const abortRef = useRef<AbortController | null>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
 

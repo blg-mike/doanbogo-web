@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { advanceLinkedCounters, counterAlertState, counterSideForRow, createCounter, createDefaultCounters, duplicateCounterSnapshot, findCounterRewindCheckpoint, guidePositionForRow, isCounterSnapshots, isCurrentCounterSnapshots, isLegacyCounterSnapshots, maxCountersForType, nextPatternAlertRow, normalizeCounterSnapshots, patternRowAfterCompletion, progressGuideForCounter, reanchorProgressGuideForCounter, repeatCounterProgress, repeatCounterStepBlock, restoreCounterGroup, setCounterGroupRow, setPatternCounterStartRow, shouldPlayCounterTaskSound, stepAuxiliaryCounter, stepRepeatCounter, taskSchedule, type RepeatCounterStepBlockReason } from './smartCounter'
+import { advanceLinkedCounters, counterAlertState, counterSideForRow, createCounter, createDefaultCounters, duplicateCounterSnapshot, findCounterRewindCheckpoint, guidePositionForRow, isCounterSnapshots, isCurrentCounterSnapshots, isLegacyCounterSnapshots, maxCountersForType, nextPatternAlertRow, normalizeCounterSnapshots, patternRowAfterCompletion, progressGuideForCounter, reanchorProgressGuideForCounter, repeatCounterProgress, repeatCounterStepBlock, restoreCounterGroup, setCounterGroupRow, setPatternCounterStartRow, shouldPlayCounterTaskSound, stepAuxiliaryCounter, stepRepeatCounter, taskCounterCurrent, taskSchedule, type RepeatCounterStepBlockReason } from './smartCounter'
 import type { CounterSnapshot, ProgressGuide } from './types'
 
 describe('counter model', () => {
@@ -112,6 +112,17 @@ describe('counter model', () => {
 
     const copy = duplicateCounterSnapshot(task, '줄임 복사본')
     expect(copy).toMatchObject({ name: '줄임 복사본', linkedToId: base.id, taskKind: task.taskKind, total: task.total, completedCount: 0, value: 0, taskRecords: [] })
+  })
+
+  it('moves a linked repeat with its base counter and starts every counter at one', () => {
+    const base = { ...createCounter('simple'), id: 'base' }
+    const repeat = { ...createCounter('repeat'), id: 'repeat', repeatLinkedToId: 'base' }
+    const up = stepAuxiliaryCounter([base, repeat], 'base', 1)
+    expect(up.counters).toMatchObject([{ value: 2 }, { value: 1 }])
+    expect(stepAuxiliaryCounter(up.counters, 'base', -1).counters).toMatchObject([{ value: 1 }, { value: 0 }])
+    expect(stepAuxiliaryCounter([base, repeat], 'base', -1).blocked).toBe('minimum')
+    expect(duplicateCounterSnapshot(base, '복사본').value).toBe(1)
+    expect([0, 1, 4].map((completedCount) => taskCounterCurrent({ ...createCounter('task'), completedCount }))).toEqual([1, 2, 4])
   })
 
   it('migrates old repeat and task data without losing counts or work records', () => {
