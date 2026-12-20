@@ -13,6 +13,11 @@
 .modal-heading, .modal-form, .settings-copy { padding: 24px; }
 .modal-form label { color: var(--color-text-secondary); font-size: var(--font-control); font-weight: 600; }
 .modal-actions { gap: 8px; margin-top: 24px; }
+/* 대화상자 본문에 바로 놓인 설명·버튼도 제목과 같은 24px 안쪽 여백을 둔다. */
+/* 자체 안쪽 여백이 있는 인스타그램 대화상자는 제외한다. */
+.modal-card:not(.instagram-caption-dialog):not(.instagram-report-dialog) > p { margin: 16px 24px 0; }
+.modal-card:not(.instagram-caption-dialog):not(.instagram-report-dialog) > .modal-actions { margin: 0; padding: 24px; }
+.modal-card > .timer-exit-message { padding: 0; }
 .text-button.report-inspector-done { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; border: 0; border-radius: var(--control-radius); color: var(--color-primary-text); background: var(--color-primary); font-size: 16px; font-weight: 600; }
 .text-button.report-inspector-done:hover:not(:disabled) { background: var(--color-primary-hover); }
 .viewer-floating-bar, .viewer-mini-bar, .viewer-mini-settings-panel { border-radius: var(--panel-radius); box-shadow: 0 4px 16px rgba(17,24,39,.08); }
