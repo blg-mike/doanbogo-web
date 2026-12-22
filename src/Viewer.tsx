@@ -57,6 +57,7 @@ type WorkAction = { before?: PageWorkRecord; after?: PageWorkRecord; cellChanges
 type PageHistory = { actions: WorkAction[]; cursor: number; byteCosts: number[] }
 type PageWorkLoadUiEntry = { requestId: number; status: 'loading' } | { requestId: number; status: 'error'; message: string }
 type PageWorkLoadRequest = { requestId: number; promise: Promise<PageWorkRecord | null> }
+const RECOGNITION_AUTO_RETRY_DELAYS_MS = [2500, 6000] as const
 const MAX_CACHED_PAGE_WORKS = getViewerResourcePolicy().cachedPageWorks
 const MAX_PAGE_HISTORY_ACTIONS = 30
 const MAX_PAGE_HISTORY_BYTES = getViewerResourcePolicy().tablet ? 8 * 1024 * 1024 : 32 * 1024 * 1024
@@ -561,6 +562,7 @@ export default function Viewer() {
   const recognitionRequestTimerRef = useRef<number | undefined>(undefined)
   const recognitionRequestViewKeyRef = useRef('')
   const [recognitionErrorPages, setRecognitionErrorPages] = useState<Record<number, true>>({})
+  const recognitionAutoRetryRef = useRef({ attempts: new Map<number, number>(), timers: new Set<number>() })
   const [recognitionRescanPages, setRecognitionRescanPages] = useState<Record<number, true>>({})
   const [recognitionVisible, setRecognitionVisible] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -812,6 +814,22 @@ export default function Viewer() {
   useEffect(() => subscribePdfRecognition((documentId, pageNumber, result) => {
     if (documentId !== id || viewerLifecycleRef.current !== 'active') return
     if (result.kind === 'error') {
+      // 메모리 부족 같은 일시적 실패는 알림 없이 잠시 뒤 두 번까지 다시 검사한다.
+      const retry = recognitionAutoRetryRef.current
+      const attempts = retry.attempts.get(pageNumber) ?? 0
+      const record = recognitionRecordRef.current
+      if (attempts < RECOGNITION_AUTO_RETRY_DELAYS_MS.length && record?.id === id) {
+        retry.attempts.set(pageNumber, attempts + 1)
+        const timer = window.setTimeout(() => {
+          retry.timers.delete(timer)
+          const viewerPdf = pdfSessionRef.current?.pdf
+          const current = snapshotRef.current
+          if (!viewerPdf || !current || viewerLifecycleRef.current !== 'active' || recognitionRecordRef.current?.id !== id) return
+          requestPdfPageRecognition(record, pageNumber, viewerPdf, current[current.activePane].page === pageNumber)
+        }, RECOGNITION_AUTO_RETRY_DELAYS_MS[attempts])
+        retry.timers.add(timer)
+        return
+      }
       setRecognitionRescanPages((current) => {
         if (!current[pageNumber]) return current
         const next = { ...current }
@@ -821,6 +839,7 @@ export default function Viewer() {
       setRecognitionErrorPages((current) => ({ ...current, [pageNumber]: true }))
       return
     }
+    if (result.result.pdfLinksDone && result.result.qrLinksDone) recognitionAutoRetryRef.current.attempts.delete(pageNumber)
     recognitionStateRef.current.set(pageNumber, { version: result.result.version, pdfLinksDone: result.result.pdfLinksDone, qrLinksDone: result.result.qrLinksDone })
     if (result.result.pdfLinksDone) {
       rememberRecentPage(pdfLinkPagesRef.current, pageNumber, true)
@@ -845,6 +864,15 @@ export default function Viewer() {
       })
     }
   }), [id])
+
+  useEffect(() => {
+    const retry = recognitionAutoRetryRef.current
+    return () => {
+      retry.timers.forEach((timer) => window.clearTimeout(timer))
+      retry.timers.clear()
+      retry.attempts.clear()
+    }
+  }, [id])
 
   useEffect(() => {
     const clearPendingWhenHidden = () => { if (document.visibilityState === 'hidden') setRecognitionRescanPages({}) }
