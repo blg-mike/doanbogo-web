@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const site = resolve(root, 'site')
 const app = resolve(site, 'app')
-for (const filename of ['google33404f39a80451a4.html', 'naver1f644b8cc6ed553b658077693132e8fb.html', 'robots.txt']) {
+for (const filename of ['google33404f39a80451a4.html', 'naver1f644b8cc6ed553b658077693132e8fb.html', 'robots.txt', 'f43fee99d9b4c0aef73eae85f32a40c8.txt']) {
   await copyFile(resolve(root, 'public', filename), resolve(site, filename))
 }
 const [homepage, homepageJs, appHtml, manifest] = await Promise.all([
