@@ -209,7 +209,9 @@ function renderRoute(focusHeading) {
   const routePage = route ? routeKeys[route] : null
   const locale = document.documentElement.lang
   const pageDictionary = window.pageMessages[locale]
-  document.getElementById('home-content').hidden = Boolean(route)
+  // Built pages contain only their own section, so the home content may be absent.
+  const homeContent = document.getElementById('home-content')
+  if (homeContent) homeContent.hidden = Boolean(route)
   for (const page of document.querySelectorAll('[data-info-page]')) page.hidden = page.dataset.infoPage !== route
   if (route === 'terms' || route === 'privacy') {
     const source = document.getElementById(`legal-${route}-${locale}`)

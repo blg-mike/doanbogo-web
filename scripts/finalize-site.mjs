@@ -39,8 +39,15 @@ const homepagePages = await Promise.all(homepagePaths.map(async (path) => {
   const page = await readFile(resolve(site, path, 'index.html'), 'utf8')
   const [locale = 'ko'] = /^(en|ja|de|da|nb|fi)\//.exec(path)?.slice(1) ?? []
   if (!page.includes(`<html lang="${locale}">`) || !page.includes(`<link rel="canonical" href="https://knitpeek.pages.dev/${path}">`) || !page.includes(`<meta name="knitpeek-page-locale" content="${locale}">`) || !page.includes('hreflang="x-default"') || page.includes('href="#page/')) throw new Error(`Homepage page /${path} is not configured.`)
+  // Repeated hidden content makes search engines treat the pages as duplicates of each other.
+  const route = /([a-z]{3,})\/$/.exec(path)?.[1]
+  const sections = [...page.matchAll(/data-info-page="([a-z]+)"/g)].map((match) => match[1]).join()
+  if (sections !== (route ?? '') || page.includes('id="home-content"') === Boolean(route) || page.includes('<template') || page.match(/<h1[\s>]/g)?.length !== 1) throw new Error(`Homepage page /${path} must contain only its own content.`)
   return [path, page]
 }))
+for (const locale of homepageLocales) {
+  if (!(await readFile(resolve(site, locale === 'ko' ? '' : locale, '404.html'), 'utf8')).includes('content="noindex"')) throw new Error(`The ${locale} 404 page is not configured.`)
+}
 const sitemap = await readFile(resolve(site, 'sitemap.xml'), 'utf8')
 for (const path of homepagePaths.filter((path) => !/(terms|privacy)\/$/.test(path))) {
   if (!sitemap.includes(`<loc>https://knitpeek.pages.dev/${path}</loc>`)) throw new Error(`sitemap.xml is missing /${path}.`)

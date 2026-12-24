@@ -129,6 +129,26 @@ function translateMarkup(page, dictionary) {
     .replace(/<[^>]*\sdata-i18n-aria-label="([^"]+)"[^>]*>/g, (tag, key) => typeof dictionary[key] === 'string' ? tag.replace(/\saria-label="[^"]*"/, ` aria-label="${escapeAttribute(dictionary[key])}"`) : tag)
 }
 
+// Each URL ships only its own content. Hidden copies of the other sections and every legal document made the pages
+// near-identical in raw HTML, and Google then filed them as duplicates of another URL.
+function keepOwnContent(page, locale, route) {
+  const homeStart = page.indexOf('<div class="home-content" id="home-content">')
+  const infoStart = page.indexOf('<section class="info-page')
+  const mainEnd = page.indexOf('</main>')
+  if (homeStart < 0 || infoStart < homeStart || mainEnd < infoStart) throw new Error('The homepage content sections are not in the expected order.')
+  let content = page.slice(homeStart, infoStart)
+  if (route) {
+    content = page.slice(infoStart, mainEnd).split(/(?=<section class="info-page)/).find((section) => section.includes(`data-info-page="${route}"`))
+    if (!content) throw new Error(`The homepage has no ${route} section.`)
+    content = content
+      .replace(`data-info-page="${route}" hidden`, `data-info-page="${route}"`)
+      .replace(/<h2 (id="[^"]*" class="info-page-title"[^>]*)>([\s\S]*?)<\/h2>/, '<h1 $1>$2</h1>')
+      .replace(`data-legal-document="${route}"></article>`, () => `data-legal-document="${route}">${legalHtml.get(`legal-${route}-${locale}`)}</article>`)
+  }
+  return `${page.slice(0, homeStart)}${content.trimEnd()}\n    ${page.slice(mainEnd)}`
+    .replace(/\s*<div class="legal-template-bank" hidden>[\s\S]*?<\/template><\/div>/, '')
+}
+
 function buildPage(locale, route = '') {
   const dictionary = messages[locale]
   const brand = locale === 'ko' ? '니트피크' : 'KnitPeek'
@@ -136,7 +156,7 @@ function buildPage(locale, route = '') {
   const description = route ? dictionary[infoRoutes[route][1]] : dictionary.description
   const url = pageUrl(locale, route)
   const home = `/${pagePath(locale)}`
-  let page = html
+  let page = keepOwnContent(html, locale, route)
     .replace('<html lang="ko">', `<html lang="${locale}">`)
     .replace('<meta name="knitpeek-app-url"', `<meta name="knitpeek-page-locale" content="${locale}">\n    <meta name="knitpeek-page-route" content="${route}">\n    <meta name="knitpeek-app-url"`)
     .replace(/<title>[^<]*<\/title>/, `<title>${escapeText(title)}</title>`)
@@ -156,9 +176,6 @@ function buildPage(locale, route = '') {
   }
   if (route) {
     page = page
-      .replace('<div class="home-content" id="home-content">', '<div class="home-content" id="home-content" hidden>')
-      .replace(new RegExp(`(<section class="[^"]*" data-info-page="${route}") hidden`), '$1')
-      .replace(`<article class="legal-content" data-legal-document="${route}"></article>`, `<article class="legal-content" data-legal-document="${route}">${legalHtml.get(`legal-${route}-${locale}`) ?? ''}</article>`)
       .replace(/href="#top"/g, `href="${home}"`)
       .replace(/href="#(features|faq)"/g, `href="${home}#$1"`)
   }
@@ -178,6 +195,33 @@ for (const locale of legalLocales) {
   }
 }
 console.log(`Created ${created} homepage pages (${legalLocales.length} locales x ${Object.keys(infoRoutes).length + 1} pages)`)
+
+// Without a 404.html Cloudflare Pages answers every unknown URL with the home page and status 200.
+const notFoundTitles = {
+  ko: '페이지를 찾을 수 없어요', en: 'Page not found', ja: 'ページが見つかりません', de: 'Seite nicht gefunden',
+  da: 'Siden blev ikke fundet', nb: 'Fant ikke siden', fi: 'Sivua ei löytynyt',
+}
+for (const locale of legalLocales) {
+  const title = escapeText(notFoundTitles[locale])
+  await writeFile(resolve(siteRoot, pagePath(locale), '404.html'), `<!doctype html>
+<html lang="${locale}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>${title} | ${locale === 'ko' ? '니트피크' : 'KnitPeek'}</title>
+    <meta name="robots" content="noindex">
+    <link rel="icon" type="image/png" href="/homepage-assets/favicon.png">
+    <link rel="stylesheet" href="/homepage-assets/homepage.css">
+  </head>
+  <body>
+    <main class="info-page page-width">
+      <header class="info-page-head"><h1 class="info-page-title">${title}</h1></header>
+      <a class="button button-primary" href="/${pagePath(locale)}">${escapeText(messages[locale].backHome)}</a>
+    </main>
+  </body>
+</html>
+`, 'utf8')
+}
 
 const lastmod = new Date().toISOString().slice(0, 10)
 const sitemapEntries = sitemapRoutes.flatMap((route) => legalLocales.map((locale) => [

@@ -7,7 +7,7 @@ const pages = readFileSync(new URL('./pages.js', import.meta.url), 'utf8')
 const behavior = readFileSync(new URL('./homepage.js', import.meta.url), 'utf8')
 
 // Minimal DOM boundary: these tests verify behavior, not browser layout or rendering.
-function loadHomepage({ language = 'ko-KR', saved = null, storageUnavailable = false, reduced = false, hash = '', appUrl = '/app/', pageLocale = null, pageRoute = '' } = {}) {
+function loadHomepage({ language = 'ko-KR', saved = null, storageUnavailable = false, reduced = false, hash = '', appUrl = '/app/', pageLocale = null, pageRoute = '', ownContentOnly = false } = {}) {
   const documentEvents = {}
   const mediaEvents = {}
   const windowEvents = {}
@@ -65,7 +65,7 @@ function loadHomepage({ language = 'ko-KR', saved = null, storageUnavailable = f
     if (!metas.has(selector)) metas.set(selector, element())
     return metas.get(selector)
   }
-  document.getElementById = (id) => id === 'mobile-menu' ? menu : id === 'home-content' ? homeContent : headings.get(id) || sectionTargets.get(id) || legalSources.get(id) || element()
+  document.getElementById = (id) => id === 'mobile-menu' ? menu : id === 'home-content' ? (ownContentOnly ? null : homeContent) : headings.get(id) || sectionTargets.get(id) || legalSources.get(id) || element()
   document.addEventListener = (name, listener) => { documentEvents[name] = listener }
   const mobile = { matches: true, addEventListener: (name, listener) => { mediaEvents[name] = listener } }
   const window = { location, history, scrollTo: vi.fn(), addEventListener: (name, listener) => { windowEvents[name] = listener }, matchMedia: (query) => query.includes('reduced-motion') ? { matches: reduced, addEventListener: (name, listener) => { mediaEvents[`motion-${name}`] = listener } } : mobile, setTimeout, clearTimeout }
@@ -223,6 +223,13 @@ describe('homepage behavior', () => {
     expect(page.infoPages.filter((info) => !info.hidden).map((info) => info.dataset.infoPage)).toEqual(['guide'])
     expect(page.document.title).toBe(`${page.pageMessages.ko.navGuide} | 니트피크`)
     expect(page.location.replace).not.toHaveBeenCalled()
+  })
+
+  it('works on built pages that contain only their own section', () => {
+    const page = loadHomepage({ pageLocale: 'en', pageRoute: 'faq', ownContentOnly: true })
+    expect(page.document.title).toBe(`${page.pageMessages.en.navFaqPage} | KnitPeek`)
+    page.location.hash = '#main'
+    expect(() => page.windowEvents.hashchange()).not.toThrow()
   })
 
   it('opens page URLs for older #page links and keeps the page when changing language', () => {
