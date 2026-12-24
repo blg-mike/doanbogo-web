@@ -11,3 +11,6 @@
 .viewer-page-add-status > span { min-width: 0; overflow-wrap: anywhere; }
 .viewer-page-add-status button { min-width: 44px; min-height: 44px; flex: 0 0 auto; display: grid; place-items: center; padding: 0 8px; border: 0; border-radius: 10px; color: var(--color-primary-pressed); background: transparent; font: inherit; font-weight: 600; cursor: pointer; }
 .viewer-page-add-status button:hover { background: rgba(0, 134, 93, .08); }
+.viewer-page-remove:hover:not(:disabled), .viewer-page-remove:focus-visible { border-color: var(--color-danger); color: var(--color-danger); background: #fff; }
+.viewer-page-remove .viewer-page-add-icon { color: var(--color-danger); }
+.viewer-page-add-status button.danger { color: var(--color-danger); }

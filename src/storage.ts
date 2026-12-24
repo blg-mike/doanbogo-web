@@ -591,6 +591,45 @@ export async function appendPhotoPages(id: string, photos: NewPhotoPage[]) {
   })
 }
 
+/**
+ * 덧붙인 사진 페이지 중 마지막 한 장을 지운다. 뒤 페이지 번호를 당길 필요가 없어
+ * 그 페이지의 필기·진행선·북마크·인식 캐시만 함께 정리하고 지운 페이지 번호를 돌려준다.
+ */
+export async function removeLastAddedPage(id: string) {
+  const empty = () => new Error('삭제할 추가 페이지가 없습니다.')
+  return access(async (db) => {
+    const tx = db.transaction(['documents', 'photoPages', 'pages', 'pageWork', 'pageRecognition', 'homeProjects'], 'readwrite')
+    const record = await tx.objectStore('documents').get(id)
+    if (!record) throw new Error('문서를 찾을 수 없습니다.')
+    if (record.kind === 'photos' || record.pageCount <= documentPdfPageCount(record)) throw empty()
+    const last = record.pageCount
+    const photo = await tx.objectStore('photoPages').get([id, last])
+    for (const store of ['photoPages', 'pages', 'pageWork', 'pageRecognition'] as const) await tx.objectStore(store).delete([id, last])
+    record.pageCount = last - 1
+    record.size = Math.max(0, record.size - (photo?.blob.size ?? 0))
+    await tx.objectStore('documents').put(record)
+    const project = await tx.objectStore('homeProjects').get('document:' + id)
+    if (project) await tx.objectStore('homeProjects').put({ ...project, pageCount: record.pageCount })
+    await tx.done
+    return last
+  }, () => {
+    const record = temporary.documents.get(id)
+    if (!record) throw new Error('문서를 찾을 수 없습니다.')
+    if (record.kind === 'photos' || record.pageCount <= documentPdfPageCount(record)) throw empty()
+    const last = record.pageCount
+    const key = pageKey(id, last)
+    const photo = temporary.photoPages.get(key)
+    temporary.photoPages.delete(key)
+    temporary.pages.delete(key)
+    temporary.pageWork.delete(key)
+    temporary.pageRecognition.delete(key)
+    temporary.documents.set(id, { ...record, pageCount: last - 1, size: Math.max(0, record.size - (photo?.blob.size ?? 0)) })
+    const project = temporary.homeProjects.get('document:' + id)
+    if (project) temporary.homeProjects.set(project.key, { ...project, pageCount: last - 1 })
+    return last
+  })
+}
+
 export async function getPhotoPage(id: string, pageNumber: number) {
   return access((db) => db.get('photoPages', [id, pageNumber]), () => temporary.photoPages.get(pageKey(id, pageNumber)))
 }

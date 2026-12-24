@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Plus, X } from 'lucide-react'
+import { Plus, Trash2, X } from 'lucide-react'
 import { trackAnalytics } from './analytics'
 import { t, type LocaleKey } from './locales'
 import { openPdf } from './pdf'
@@ -89,11 +89,16 @@ interface Props {
   disabled: boolean
   /** 저장이 끝난 뒤 호출한다. 첫 새 페이지 번호를 받는다. */
   onAdded: (firstNewPage: number) => void
+  /** 덧붙인 페이지가 있을 때만 값이 있다. 마지막 추가 페이지를 지우고 문서를 다시 연다. */
+  removableLastPage?: number
+  onRemoveLast?: () => Promise<void>
+  /** 파일 선택창이 열려 있는 동안 true. 모바일은 선택창이 뜨면 화면이 가려져 뷰어가 PDF를 해제하므로 그동안 막는 데 쓴다. */
+  onPickerOpenChange?: (open: boolean) => void
 }
 
-type Status = { kind: 'working'; message: string } | { kind: 'error'; message: string } | null
+type Status = { kind: 'working'; message: string } | { kind: 'error'; message: string } | { kind: 'confirm'; message: string } | null
 
-export default function ViewerPageAdd({ documentId, pageCount, disabled, onAdded }: Props) {
+export default function ViewerPageAdd({ documentId, pageCount, disabled, onAdded, removableLastPage, onRemoveLast, onPickerOpenChange }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const abortRef = useRef<AbortController | null>(null)
@@ -101,6 +106,39 @@ export default function ViewerPageAdd({ documentId, pageCount, disabled, onAdded
   const working = status?.kind === 'working'
 
   useEffect(() => () => abortRef.current?.abort(), [])
+
+  // 선택창이 닫히면(취소 포함) 뷰어가 다시 PDF를 해제해도 되도록 알린다. 일부 브라우저는 취소 이벤트가 없어 창이 다시 포커스를 받으면 푸다.
+  const pickerOpenChangeRef = useRef(onPickerOpenChange)
+  pickerOpenChangeRef.current = onPickerOpenChange
+  useEffect(() => {
+    const input = inputRef.current
+    let timer: number | undefined
+    const close = () => pickerOpenChangeRef.current?.(false)
+    const closeSoon = () => { window.clearTimeout(timer); timer = window.setTimeout(close, 1500) }
+    input?.addEventListener('cancel', close)
+    window.addEventListener('focus', closeSoon)
+    return () => {
+      window.clearTimeout(timer)
+      input?.removeEventListener('cancel', close)
+      window.removeEventListener('focus', closeSoon)
+      close()
+    }
+  }, [])
+
+  async function removeLast() {
+    if (!onRemoveLast || abortRef.current) return
+    abortRef.current = new AbortController()
+    setStatus({ kind: 'working', message: t('페이지 저장 중…') })
+    try {
+      await onRemoveLast()
+      setStatus(null)
+    } catch (error) {
+      console.warn('[Viewer] The added page could not be deleted.', error)
+      setStatus({ kind: 'error', message: t('페이지를 삭제하지 못했어요. 문서는 그대로예요. 다시 시도해 주세요.') })
+    } finally {
+      abortRef.current = null
+    }
+  }
 
   async function addFiles(files: File[]) {
     if (!files.length || abortRef.current) return
@@ -148,19 +186,27 @@ export default function ViewerPageAdd({ documentId, pageCount, disabled, onAdded
   }
 
   return <>
-    <button ref={buttonRef} type="button" className="viewer-page-add" aria-label={t('페이지 추가')} title={t('사진·PDF를 마지막 페이지 뒤에 추가')} disabled={disabled || working} onClick={() => inputRef.current?.click()}>
+    <button ref={buttonRef} type="button" className="viewer-page-add" aria-label={t('페이지 추가')} title={t('사진·PDF를 마지막 페이지 뒤에 추가')} disabled={disabled || working} onClick={() => { onPickerOpenChange?.(true); inputRef.current?.click() }}>
       <span className="viewer-page-add-icon" aria-hidden="true"><Plus size={20} /></span>
       <strong>{t('페이지 추가')}</strong>
       <small>{t('사진·PDF')}</small>
     </button>
+    {removableLastPage !== undefined && <button type="button" className="viewer-page-add viewer-page-remove" aria-label={t('마지막으로 추가한 {page}페이지를 삭제', { page: removableLastPage })} title={t('마지막으로 추가한 {page}페이지를 삭제', { page: removableLastPage })} disabled={disabled || working} onClick={() => setStatus({ kind: 'confirm', message: t('{page}페이지를 삭제할까요? 이 페이지의 필기·진행선·북마크도 함께 지워져요.', { page: removableLastPage }) })}>
+      <span className="viewer-page-add-icon" aria-hidden="true"><Trash2 size={20} /></span>
+      <strong>{t('추가 페이지 삭제')}</strong>
+      <small>{t('{page}페이지', { page: removableLastPage })}</small>
+    </button>}
     <input ref={inputRef} type="file" hidden multiple accept="application/pdf,.pdf,image/*" onChange={(event) => {
       const files = [...(event.currentTarget.files ?? [])]
       event.currentTarget.value = ''
+      onPickerOpenChange?.(false)
       void addFiles(files)
     }} />
-    {status && <div className={'viewer-page-add-status' + (status.kind === 'error' ? ' error' : '')} role={status.kind === 'error' ? 'alert' : 'status'} aria-live="polite">
+    {status && <div className={'viewer-page-add-status' + (status.kind === 'error' ? ' error' : '')} role={status.kind === 'error' ? 'alert' : status.kind === 'confirm' ? 'alertdialog' : 'status'} aria-live="polite">
       <span>{status.message}</span>
-      {status.kind === 'working'
+      {status.kind === 'confirm'
+        ? <><button type="button" className="danger" onClick={() => void removeLast()}>{t('삭제')}</button><button type="button" onClick={() => { setStatus(null); buttonRef.current?.focus() }}>{t('취소')}</button></>
+        : status.kind === 'working'
         ? <button type="button" onClick={() => abortRef.current?.abort()}>{t('취소')}</button>
         : <button type="button" className="icon" aria-label={t('닫기')} onClick={() => { setStatus(null); buttonRef.current?.focus() }}><X size={16} /></button>}
     </div>}

@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
-import { addDocument, addDocumentWorkSessions, addDocumentWorkTime, appendPhotoPages, createPhotoFolder, deleteChart, deleteDocument, deleteKnittingReport, duplicateChart, duplicateDocument, getChart, getHomeProject, getKnittingReportById, getKnittingReports, getPageRecognition, getPageWork, getPages, getPhotoPage, getPhotoPages, getViewer, listDocuments, listHomeReports, markOpened, normalizePageWork, renameDocument, resetDocumentWorkTime, saveChart, saveDocumentWorkTimeNote, saveKnittingReport, savePageRecognition, savePageRecords, savePageWork, saveViewer, saveViewerAndPageWorks, setPageFlag, updateTags } from './storage'
+import { addDocument, addDocumentWorkSessions, addDocumentWorkTime, appendPhotoPages, removeLastAddedPage, createPhotoFolder, deleteChart, deleteDocument, deleteKnittingReport, duplicateChart, duplicateDocument, getChart, getHomeProject, getKnittingReportById, getKnittingReports, getPageRecognition, getPageWork, getPages, getPhotoPage, getPhotoPages, getViewer, listDocuments, listHomeReports, markOpened, normalizePageWork, renameDocument, resetDocumentWorkTime, saveChart, saveDocumentWorkTimeNote, saveKnittingReport, savePageRecognition, savePageRecords, savePageWork, saveViewer, saveViewerAndPageWorks, setPageFlag, updateTags } from './storage'
 import { createKnittingChart } from './charts'
 import { createCounter } from './smartCounter'
 import type { DocumentRecord, KnittingReport } from './types'
@@ -267,6 +267,32 @@ describe('local document storage', () => {
     await deleteDocument(original.id)
     expect(await getPhotoPages(original.id)).toEqual([])
     await deleteDocument(copy.id)
+  })
+
+  it('removes only the last added page together with its work, bookmark and recognition', async () => {
+    const original = makeDocument(crypto.randomUUID(), 'Remove.pdf', Date.now())
+    await addDocument(original)
+    await expect(removeLastAddedPage(original.id)).rejects.toThrow()
+    await appendPhotoPages(original.id, [
+      { blob: new Blob(['extra-1'], { type: 'image/jpeg' }), width: 100, height: 200, addedAt: 1, sourceName: 'extra-1.jpg' },
+      { blob: new Blob(['extra-22'], { type: 'image/jpeg' }), width: 200, height: 100, addedAt: 2, sourceName: 'extra-2.jpg' },
+    ])
+    const last = original.pageCount + 2
+    await savePageRecords([{ documentId: original.id, pageNumber: last, hidden: false, bookmarked: true }])
+    await savePageWork({ documentId: original.id, pageNumber: last, horizontalPosition: 0.3, verticalPosition: 0.8, horizontalGuides: [], verticalGuides: [], annotations: [] })
+    await savePageRecognition(original.id, last, { pdfLinksDone: true, pdfLinks: [], qrLinksDone: true, qrLinks: [], qrInputMaxDimension: 1400 })
+
+    expect(await removeLastAddedPage(original.id)).toBe(last)
+    expect((await listDocuments()).find((item) => item.id === original.id)).toMatchObject({ pageCount: original.pageCount + 1, pdfPageCount: original.pageCount, size: original.size + 7 })
+    expect((await getPhotoPages(original.id)).map((photo) => photo.pageNumber)).toEqual([original.pageCount + 1])
+    expect((await getHomeProject('document', original.id))?.pageCount).toBe(original.pageCount + 1)
+    expect((await getPages(original.id)).some((page) => page.pageNumber === last)).toBe(false)
+    expect(await getPageRecognition(original.id, last)).toBeUndefined()
+
+    expect(await removeLastAddedPage(original.id)).toBe(original.pageCount + 1)
+    await expect(removeLastAddedPage(original.id)).rejects.toThrow()
+    expect((await listDocuments()).find((item) => item.id === original.id)).toMatchObject({ pageCount: original.pageCount })
+    await deleteDocument(original.id)
   })
 
   it('restores legacy hidden pages while preserving bookmarks and all document work', async () => {

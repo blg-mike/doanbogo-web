@@ -12,7 +12,7 @@ import yarnGiftIcon from '../assets/viewer/yarn-gift-icon.png'
 import viewerToolsIcon from '../assets/viewer/viewer-tools-icon.png'
 import viewerAdBannerImage from '../assets/viewer/ad-banner.webp'
 import { cancelThumbnailRenders, PdfPage, PdfThumbnail, setThumbnailRenderingPaused, waitForThumbnailQueueIdle } from './PdfPage'
-import { getDocument, getPageRecognition, getPageWork, getPageWorks, getPages, getPreference, getViewer, markOpened, renameDocument, savePageWork, savePreference, saveViewer, saveViewerAndPageWorks, setPageFlag } from './storage'
+import { documentPdfPageCount, getDocument, getPageRecognition, getPageWork, getPageWorks, getPages, getPreference, getViewer, markOpened, renameDocument, savePageWork, savePreference, removeLastAddedPage, saveViewer, saveViewerAndPageWorks, setPageFlag } from './storage'
 import { pdfPageRenderQueue } from './pdfPageRenderQueue'
 import { pdfErrorMessage } from './pdf'
 import { openDocumentPages, type DocumentPagesRecord } from './photoDocument'
@@ -342,6 +342,10 @@ export default function Viewer() {
   const dragRef = useRef<{ pointerId: number; orientation: 'wide' | 'tall'; rect: DOMRect } | null>(null)
   const [documentName, setDocumentName] = useState('')
   const [documentKind, setDocumentKind] = useState<'pdf' | 'photos'>('pdf')
+  const [addedPageCount, setAddedPageCount] = useState(0)
+  // 페이지 추가 파일 선택창이 열린 동안에는 화면이 가려져도 PDF를 해제하지 않는다(해제하면 선택 결과를 받을 화면이 사라진다).
+  const pagePickerOpenRef = useRef(false)
+  const handlePagePickerOpenChange = useCallback((open: boolean) => { pagePickerOpenRef.current = open }, [])
   const viewerOpenTrackedRef = useRef('')
   const [documentWorkTimeMs, setDocumentWorkTimeMs] = useState(0)
   const [todayWorkDate, setTodayWorkDate] = useState('')
@@ -619,6 +623,26 @@ export default function Viewer() {
     resumeAfterSuspendRef.current = true
     requestPdfSuspend()
   }, [requestPdfSuspend])
+
+  // 마지막으로 덧붙인 페이지를 지운다. 먼저 현재 작업을 저장하고, 지운 뒤 문서를 다시 연다.
+  const removeLastAddedPageAction = useCallback(async () => {
+    const current = snapshotRef.current
+    const last = pdf?.numPages ?? 0
+    if (!current || last < 2) throw new Error('삭제할 페이지가 없습니다.')
+    const fallback = Math.max(1, last - 1)
+    const next = {
+      ...current,
+      primary: { ...current.primary, page: Math.min(current.primary.page, fallback) },
+      secondary: { ...current.secondary, page: Math.min(current.secondary.page, fallback) },
+    }
+    snapshotRef.current = next
+    setSnapshot(next)
+    await pageWorkPersistence.flushAll()
+    await saveViewer(next)
+    await removeLastAddedPage(id)
+    resumeAfterSuspendRef.current = true
+    requestPdfSuspend()
+  }, [id, pdf, pageWorkPersistence, requestPdfSuspend])
 
   const requestPdfResume = useCallback(() => {
     if (viewerLifecycleRef.current === 'suspending') {
@@ -905,6 +929,7 @@ export default function Viewer() {
       counterTimerChoiceRef.current = nextTimerChoice
       setCounterTimerMode(nextTimerMode)
       setDocumentKind(record.kind === 'photos' ? 'photos' : 'pdf')
+      setAddedPageCount(record.kind === 'photos' ? 0 : Math.max(0, record.pageCount - documentPdfPageCount(record)))
       const storedSnapshot = await getViewer(id, record.pageCount)
       let restored = initializedDocumentRef.current === id && snapshotRef.current ? snapshotRef.current : storedSnapshot
       const restoredBases = normalizeCounterSnapshots(restored.counters).filter((counter) => counter.kind === 'simple' && counter.unit === 'row' && !counter.linkedToId)
@@ -962,6 +987,7 @@ export default function Viewer() {
       setQrLinksByPage({})
       setDocumentName(record.fileName)
       setDocumentKind(record.kind === 'photos' ? 'photos' : 'pdf')
+      setAddedPageCount(record.kind === 'photos' ? 0 : Math.max(0, record.pageCount - documentPdfPageCount(record)))
       setDocumentWorkTimeMs(record.totalWorkTimeMs ?? 0)
       setTodayWorkDate(record.todayWorkDate ?? '')
       setTodayWorkTimeMs(record.todayWorkTimeMs ?? 0)
@@ -1079,7 +1105,7 @@ export default function Viewer() {
       if (document.visibilityState === 'hidden') {
         if (recognitionRequestTimerRef.current !== undefined) window.clearTimeout(recognitionRequestTimerRef.current)
         recognitionRequestTimerRef.current = undefined
-        if (tabletResourcePolicy) requestPdfSuspend()
+        if (tabletResourcePolicy && !pagePickerOpenRef.current) requestPdfSuspend()
         else {
           void pageWorkPersistence.flushAll().catch(() => {})
           if (snapshotRef.current) void saveViewerWithNotice(snapshotRef.current).catch(() => {})
@@ -1087,7 +1113,7 @@ export default function Viewer() {
       } else if (tabletResourcePolicy) requestPdfResume()
     }
     const handlePageHide = () => {
-      if (tabletResourcePolicy) requestPdfSuspend()
+      if (tabletResourcePolicy && !pagePickerOpenRef.current) requestPdfSuspend()
       else {
         void pageWorkPersistence.flushAll().catch(() => {})
         if (snapshotRef.current) void saveViewerWithNotice(snapshotRef.current).catch(() => {})
@@ -3458,7 +3484,7 @@ export default function Viewer() {
           }}
         >
           {thumbnailItems.map((item) => renderThumbnailItem(item))}
-          <ViewerPageAdd documentId={id} pageCount={pdf.numPages} disabled={timerSaving || reportMode} onAdded={reopenAfterPagesAdded} />
+          <ViewerPageAdd documentId={id} pageCount={pdf.numPages} disabled={timerSaving || reportMode} onAdded={reopenAfterPagesAdded} onPickerOpenChange={handlePagePickerOpenChange} {...(addedPageCount > 0 ? { removableLastPage: pdf.numPages, onRemoveLast: removeLastAddedPageAction } : {})} />
           <button data-viewer-tutorial-target="report" className={'report-thumbnail' + (reportMode ? ' active' : '')} aria-label={t("뜨개보고서 열기")} aria-current={reportMode ? 'page' : undefined} disabled={timerSaving} onClick={requestReportExit}>
             <span className="report-thumbnail-icon">+<i>7</i></span><strong>{t("뜨개보고서")}</strong><small>{t("보고서 보기")}</small>
           </button>
