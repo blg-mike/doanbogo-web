@@ -79,6 +79,10 @@ for (const sourceFile of readdirSync(path.join(projectRoot, 'src')).filter((name
     if (size > 0 && size < 12) errors.push(`src/${sourceFile} sets font-size ${match[1]}px; the minimum UI text size is 12px`)
   }
 }
+for (const match of homepageCss.matchAll(/font-size:\s*(\d+(?:\.\d+)?)px/g)) {
+  const size = Number(match[1])
+  if (size > 0 && size < 12) errors.push(`homepage/homepage.css sets font-size ${match[1]}px; the minimum text size is 12px`)
+}
 
 const functionalColors = tokens.split('export const FUNCTIONAL_COLOR_PRESETS =')[1]?.split('export const ANNOTATION_COLOR_PRESETS =')[0] ?? ''
 for (const color of ['#2C2B27', '#C85E4B', '#557A95', '#5C8167', '#7A6A94', '#7D7A76']) {
