@@ -37,13 +37,13 @@ import { getViewerResourcePolicy, setThumbnailPagesExcluded } from './pdfRenderR
 import { guidePositionForRotation, isChartAutoFollowRotationCompatible } from './focusGeometry'
 import { compactPageThumbnails, completePageList, createThumbnailGroupFromPages, createThumbnailGroupId, movePagesToThumbnailGroup, moveThumbnailRailItem, normalizeThumbnailRailOrder, reconcileThumbnailRailOrder, removePagesFromThumbnailGroups, reorderThumbnailGroups, thumbnailPagesForDrag, thumbnailRailOrderKey, visiblePageRange, type PageThumbnailItem } from './pageManagement'
 import { ensurePrimaryProgressGuide, prepareProgressGuidesForDirectInteraction } from './progressLines'
-import { ColorPresetButtons } from './ColorPresetButtons'
+import { AnnotationColorPicker } from './AnnotationColorPicker'
 import { ANNOTATION_COLOR_PRESETS, DEFAULT_VERTICAL_GUIDE_COLOR } from './designTokens'
 import { addedLimitedAnnotations, applyLimitedAnnotationAdditions, exceededAnnotationLimit, isAnnotationLimitReached, PAGE_ANNOTATION_LIMITS, type LimitedAnnotationKind } from './annotationLimits'
 import { useDismissiblePopover } from './useDismissiblePopover'
 import { getRequiredPageWorkPages, loadPageWorkWithTimeout, PageWorkLoadTimeoutError } from './pageWorkLoading'
 import { normalizeWorkTimeDays } from './workTime'
-import { nearestZoomLevel, stepZoomLevel, ZOOM_LEVELS } from './viewerInteraction'
+import { isTypingTarget, nearestZoomLevel, stepZoomLevel, ZOOM_LEVELS } from './viewerInteraction'
 import { PDF_RECOGNITION_VERSION } from './pdfRecognitionVersion'
 import ViewerTutorial from './ViewerTutorial'
 import PatternGuideBar from './PatternGuideBar'
@@ -550,6 +550,7 @@ export default function Viewer() {
   }, [id])
   const [histories, setHistories] = useState<Record<number, PageHistory>>({})
   const [tool, setTool] = useState<AnnotationTool>('pan')
+  const toolBeforeEraserRef = useRef<AnnotationTool>('pen')
   const [colorworkRequest, setColorworkRequest] = useState<ColorworkCreateRequest | null>(null)
   const [colorworkDialog, setColorworkDialog] = useState(false)
   const [colorworkBrushColor, setColorworkBrushColor] = useState('#F1C40F')
@@ -1387,6 +1388,20 @@ export default function Viewer() {
     document.addEventListener('keydown', closeOnEscape, true)
     return () => document.removeEventListener('keydown', closeOnEscape, true)
   }, [focusView, miniBarOpen, id, setMiniBarSettingsOpen])
+  const toggleEraserRef = useRef(() => {})
+  useEffect(() => { toggleEraserRef.current = toggleEraser })
+  useEffect(() => {
+    if (reportMode) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      // event.code keeps the shortcut working while a Korean or Japanese input method is active.
+      if (event.code !== 'KeyE' || event.repeat || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+      if (isTypingTarget(event.target) || document.querySelector('[aria-modal="true"], .modal-backdrop')) return
+      event.preventDefault()
+      toggleEraserRef.current()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [reportMode])
   useDismissiblePopover(miniBarSettingsOpen, miniBarSettingsPanelRef, miniBarSettingsTriggerRef, () => setMiniBarSettingsOpen(false))
   useDismissiblePopover(headerMoreOpen, headerMorePanelRef, headerMoreTriggerRef, () => setHeaderMoreOpen(false))
   useDismissiblePopover(footerMoreOpen, footerMorePanelRef, footerMoreTriggerRef, () => setFooterMoreOpen(false))
@@ -2763,7 +2778,15 @@ export default function Viewer() {
   }
 
   function selectViewerTool(nextTool: AnnotationTool) {
+    if (nextTool === 'eraser' && tool !== 'eraser') toolBeforeEraserRef.current = tool
     setTool(nextTool)
+  }
+
+  // Pressing the eraser again (or E) returns to the tool that was in use before it.
+  function toggleEraser() {
+    closeMiniBarOnPdfActionRef.current = false
+    setMiniBarSettingsOpen(false)
+    selectViewerTool(tool === 'eraser' ? toolBeforeEraserRef.current : 'eraser')
   }
 
   function applyColorworkSettings(settings: ColorworkSettings) {
@@ -3510,7 +3533,7 @@ export default function Viewer() {
               <button type="button" className={'viewer-tool tool-toggle ' + (tool === 'pan' ? 'active' : '')} aria-label={t('이동 도구')} title={t('이동')} aria-pressed={tool === 'pan'} onClick={() => { closeMiniBarOnPdfActionRef.current = true; selectViewerTool('pan') }}><MousePointer2 size={17} /><span>{t('이동')}</span></button>
               <button type="button" data-analytics-feature="annotation" data-analytics-action="pen" className={'viewer-tool tool-toggle ' + (tool === 'pen' ? 'active' : '')} aria-label={t('펜')} title={t('펜')} aria-pressed={tool === 'pen'} onClick={() => { closeMiniBarOnPdfActionRef.current = false; selectViewerTool('pen'); setMiniBarSettingsOpen(true) }}><Pencil size={17} /><span>{t('펜')}</span></button>
               <button type="button" data-analytics-feature="annotation" data-analytics-action="highlight" className={'viewer-tool tool-toggle ' + (tool === 'highlight' ? 'active' : '')} aria-label={t('형광펜')} title={t('형광펜')} aria-pressed={tool === 'highlight'} onClick={() => { closeMiniBarOnPdfActionRef.current = false; selectViewerTool('highlight'); setMiniBarSettingsOpen(true) }}><Highlighter size={17} /><span>{t('형광펜')}</span></button>
-              <button type="button" data-analytics-feature="annotation" data-analytics-action="erase" className={'viewer-tool tool-toggle ' + (tool === 'eraser' ? 'active' : '')} aria-label={t('지우개')} title={t('지우개')} aria-pressed={tool === 'eraser'} onClick={() => { closeMiniBarOnPdfActionRef.current = false; selectViewerTool('eraser') }}><Eraser size={17} /><span>{t('지우개')}</span></button>
+              <button type="button" data-analytics-feature="annotation" data-analytics-action="erase" className={'viewer-tool tool-toggle ' + (tool === 'eraser' ? 'active' : '')} aria-label={t('지우개')} title={(tool === 'eraser' ? t('이전 도구로 돌아가기') : t('지우개')) + ' (E)'} aria-keyshortcuts="E" aria-pressed={tool === 'eraser'} onClick={toggleEraser}><Eraser size={17} /><span>{t('지우개')}</span></button>
               <button type="button" data-analytics-feature="annotation" data-analytics-action="text" className={'viewer-tool tool-toggle ' + (tool === 'text' ? 'active' : '')} aria-label={t('텍스트')} title={t('텍스트')} aria-pressed={tool === 'text'} onClick={() => { closeMiniBarOnPdfActionRef.current = false; selectViewerTool('text') }}><Type size={17} /><span>{t('텍스트')}</span></button>
               <button type="button" data-analytics-feature="annotation" data-analytics-action="select_region" className={'viewer-tool tool-toggle ' + (tool === 'selection' ? 'active' : '')} aria-label={t('구간 선택')} title={t('구간 선택 설명')} aria-pressed={tool === 'selection'} onClick={() => { closeMiniBarOnPdfActionRef.current = false; setMiniBarSettingsOpen(false); selectViewerTool('selection') }}><LassoSelect size={17} /><span>{t('구간 선택')}</span></button>
               <button type="button" data-analytics-feature="annotation" data-analytics-action="highlight_region" className={'viewer-tool tool-toggle region-highlight-tool ' + (tool === 'region-highlight' ? 'active' : '')} aria-label={t('구간 강조')} title={t('구간 강조')} aria-pressed={tool === 'region-highlight'} onClick={() => { closeMiniBarOnPdfActionRef.current = false; setMiniBarSettingsOpen(false); selectViewerTool('region-highlight') }}><Square size={17} /><span>{t('구간 강조')}</span></button>
@@ -3531,10 +3554,11 @@ export default function Viewer() {
           {miniBarSettingsOpen && <div className="viewer-mini-settings-panel" ref={miniBarSettingsPanelRef} role="group" aria-label={t('도구 설정')}>
             {activeAnnotationStyle && <section className="viewer-mini-settings-section annotation-style-section">
               <strong>{t('필기 스타일')}</strong>
-              <ColorPresetButtons label={t('필기 색상')} className="annotation-color-presets" presets={ANNOTATION_COLOR_PRESETS} includeCurrentColor={false} value={activeAnnotationStyle.color} onChange={(color) => changeAnnotationStyle(tool as 'pen' | 'line' | 'highlight' | 'text', { color })} />
+              <AnnotationColorPicker key={tool} label={t('필기 색상')} value={activeAnnotationStyle.color} onChange={(color) => changeAnnotationStyle(tool as 'pen' | 'line' | 'highlight' | 'text', { color })} />
               {tool !== 'text' && <label><span>{t('굵기')}</span><input aria-label={t('필기 굵기')} type="range" min="1" max="24" value={activeAnnotationStyle.thickness} style={{ '--range-progress': `${((activeAnnotationStyle.thickness - 1) / 23) * 100}%` } as CSSProperties} onChange={(event) => changeAnnotationStyle(tool as 'pen' | 'line' | 'highlight', { thickness: Number(event.currentTarget.value) })} /></label>}
               {tool !== 'text' && <label><span>{t('투명도')}</span><input aria-label={t('필기 투명도')} type="range" min="10" max="100" value={Math.round(activeAnnotationStyle.opacity * 100)} style={{ '--range-progress': `${((Math.round(activeAnnotationStyle.opacity * 100) - 10) / 90) * 100}%` } as CSSProperties} onChange={(event) => changeAnnotationStyle(tool as 'pen' | 'line' | 'highlight', { opacity: Number(event.currentTarget.value) / 100 })} /></label>}
               {tool === 'text' && <label><span>{t('글자 크기')}</span><input aria-label={t('글자 크기')} type="range" min="10" max="48" value={activeAnnotationStyle.fontSize} style={{ '--range-progress': `${((activeAnnotationStyle.fontSize - 10) / 38) * 100}%` } as CSSProperties} onChange={(event) => changeAnnotationStyle('text', { fontSize: Number(event.currentTarget.value) })} /></label>}
+              {(tool === 'pen' || tool === 'highlight') && <p className="annotation-straighten-hint">{t('선을 긋고 잠깐 멈추면 반듯한 직선이 돼요.')}</p>}
             </section>}
             {activeColorworkGrid && <section className="viewer-mini-settings-section">
               <strong>{t('컬러워크 색칠 도구')}</strong>

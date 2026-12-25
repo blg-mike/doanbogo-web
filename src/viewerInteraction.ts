@@ -17,6 +17,18 @@ export const PAGE_SWIPE_MIN_DISTANCE = 64
 export const PAGE_SWIPE_AXIS_RATIO = 1.5
 export const PAGE_SWIPE_MAX_DURATION = 1000
 
+/** Fingers, a pen tip, and the primary mouse button turn pages; a pen's side button does not. */
+export function isPageSwipePointer(pointerType: string, button: number) {
+  return pointerType === 'touch' || (pointerType === 'mouse' || pointerType === 'pen') && button === 0
+}
+
+/** True while typing, so single-key tool shortcuts never swallow text. Sliders and buttons do not count. */
+export function isTypingTarget(target: EventTarget | null) {
+  const element = target as (Element & { isContentEditable?: boolean }) | null
+  if (!element || typeof element.closest !== 'function') return false
+  return Boolean(element.isContentEditable || element.closest('textarea, select, [contenteditable="true"], input:not([type="range"]):not([type="color"]):not([type="checkbox"]):not([type="radio"])'))
+}
+
 export function classifyPageSwipe(deltaX: number, deltaY: number, durationMs: number): -1 | 1 | null {
   if (!Number.isFinite(deltaX) || !Number.isFinite(deltaY) || !Number.isFinite(durationMs)) return null
   if (durationMs < 0 || durationMs > PAGE_SWIPE_MAX_DURATION || Math.abs(deltaX) < PAGE_SWIPE_MIN_DISTANCE) return null

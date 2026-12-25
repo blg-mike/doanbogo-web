@@ -1,9 +1,11 @@
 import { patternGuideKo } from './patternGuide'
 import { viewerPageAddKo } from './viewerPageAdd'
+import { annotationToolsKo } from './annotationTools'
 
 export const ko = {
   ...patternGuideKo,
   ...viewerPageAddKo,
+  ...annotationToolsKo,
   "이름 바꾸기": "이름 바꾸기",
   "순서 바꾸기": "순서 바꾸기",
   "라벨 해지하기": "라벨 해지하기",

@@ -4,21 +4,20 @@ import { createPortal } from 'react-dom'
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist'
 import { Bookmark, Check, Trash2 } from 'lucide-react'
 import BrandLoading from './BrandLoading'
-import { ColorPresetButtons } from './ColorPresetButtons'
-import { ANNOTATION_COLOR_PRESETS } from './designTokens'
+import { AnnotationColorPicker } from './AnnotationColorPicker'
 import { ProgressLineOverlay } from './ProgressLineOverlay'
 import { ChartRowRecognitionDialog, type ChartRowRecognitionResult } from './ChartRowRecognitionDialog'
 import type { DetectedChartRow } from './chartRowDetection'
 import { runChartRowsWorker } from './chartRowsWorker'
 import type { AnnotationRecord, AnnotationStyle, AnnotationTool, ColorworkCell, ColorworkCreateRequest, ColorworkGrid, CounterSnapshot, PageRotation, PageWorkRecord, PaneId, PaneSnapshot, ProgressGuide, ProgressSettings, RegionHighlight } from './types'
 import { createColorworkGrid, resizeColorworkGridDisplay } from './colorwork'
-import { appendInkPoint, createInkAnnotation, createInkId, type ActiveInkStroke, type InkPoint } from './inkStroke'
+import { createInkAnnotation, createInkId, type ActiveInkStroke, type InkPoint, extendInkStroke, isRoughlyStraight, straightInkPoints, STRAIGHTEN_HOLD_MS, STRAIGHTEN_HOLD_TOLERANCE } from './inkStroke'
 import { shouldPreventTextNotePointerDefault, textNoteBoxAt, textNoteCounterRotation, textNoteGestureExceededThreshold } from './textNote'
 import { safeQrHref, shouldOpenLinkAfterGesture, type PdfQrLink } from './qr'
 import { rotatedPageSize } from './pageGeometry'
 import { annotationSelectionBounds, clampAnnotationDelta, selectAnnotationsInRect, translateAnnotations, type AnnotationDelta, type AnnotationRect } from './annotationSelection'
 import { displayRectToPageRect, focusBandHeightRatio, focusDimOpacity, focusRowSpacing, guideGeometryForRotation, pageRectToDisplayRect } from './focusGeometry'
-import { canStartPaneGesture, clientPointForPagePosition, classifyPageSwipe, classifyWheelInput, isEditableTarget, isZoomFocusCurrent, MAX_ZOOM, MIN_ZOOM, nearestZoomLevel, PAGE_SWIPE_MAX_DURATION, pagePositionAtClientPoint, pinchPreviewTranslation, regionHighlightPointerAction, scrollOffsetForZoomFocus, visiblePageCrop, visiblePageFocus, wheelActionForBurst, wheelZoom, type WheelInput, type ZoomFocus } from './viewerInteraction'
+import { canStartPaneGesture, clientPointForPagePosition, classifyPageSwipe, classifyWheelInput, isEditableTarget, isPageSwipePointer, isZoomFocusCurrent, MAX_ZOOM, MIN_ZOOM, nearestZoomLevel, PAGE_SWIPE_MAX_DURATION, pagePositionAtClientPoint, pinchPreviewTranslation, regionHighlightPointerAction, scrollOffsetForZoomFocus, visiblePageCrop, visiblePageFocus, wheelActionForBurst, wheelZoom, type WheelInput, type ZoomFocus } from './viewerInteraction'
 import { useDismissiblePopover } from './useDismissiblePopover'
 import { acquireThumbnailCache, getViewerResourcePolicy, MAX_PDF_CANVAS_PIXELS, pdfRasterScale, releaseCanvasWhenSettled, viewerCanvasMemory } from './pdfRenderResources'
 import { pdfPageRenderQueue } from './pdfPageRenderQueue'
@@ -555,6 +554,7 @@ export function PdfPage({ pdf, page, paneId, pane, paneGestureOwnerRef, pageSwip
   const failedStrokeRef = useRef<{ work: PageWorkRecord; before: PageWorkRecord; annotation: AnnotationRecord } | null>(null)
   const finishInkStrokeRef = useRef<(pointerId: number, finalPoint?: InkPoint) => void>(() => undefined)
   const erasedIds = useRef(new Set<string>())
+  const straightenHoldRef = useRef<{ timer: number; x: number; y: number } | null>(null)
   const actionStartWork = useRef(work)
   const textDrag = useRef<{ id: string; pointerId: number; kind: 'move' | 'resize'; start: Point; original: { x: number; y: number; width: number; height: number }; before: PageWorkRecord } | null>(null)
   const pendingTextGesture = useRef<{ id: string; pointerId: number; start: Point; clientX: number; clientY: number; original: { x: number; y: number; width: number; height: number }; wasEditing: boolean } | null>(null)
@@ -1713,7 +1713,7 @@ export function PdfPage({ pdf, page, paneId, pane, paneGestureOwnerRef, pageSwip
       return
     }
     const canSwipe = pane.zoom <= 1 && onNavigatePage && event.isPrimary
-      && (event.pointerType === 'touch' || (event.pointerType === 'mouse' && event.button === 0))
+      && isPageSwipePointer(event.pointerType, event.button)
       && !isPageSwipeExcludedTarget(event.target)
     if (tool === 'pan' && !active && !canSwipe) pageSwipeActivationOnlyPointerRef.current = event.pointerId
     onActivate()
@@ -1790,7 +1790,7 @@ export function PdfPage({ pdf, page, paneId, pane, paneGestureOwnerRef, pageSwip
     if (href) linkGesturesRef.current.set(event.pointerId, { href, startX: event.clientX, startY: event.clientY, moved: false, pinched: false })
     event.currentTarget.setPointerCapture(event.pointerId)
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
-    if (firstPointer && event.isPrimary && pane.zoom <= 1 && onNavigatePage && (event.pointerType === 'touch' || event.pointerType === 'mouse') && !isPageSwipeExcludedTarget(target)) {
+    if (firstPointer && event.isPrimary && pane.zoom <= 1 && onNavigatePage && isPageSwipePointer(event.pointerType, event.button) && !isPageSwipeExcludedTarget(target)) {
       pageSwipeGestureRef.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, startedAt: performance.now(), scrollLeft: area.scrollLeft, scrollTop: area.scrollTop }
     } else {
       pageSwipeGestureRef.current = null
@@ -1963,7 +1963,29 @@ export function PdfPage({ pdf, page, paneId, pane, paneGestureOwnerRef, pageSwip
     recordCenter()
   }
 
+  function clearStraightenHold() {
+    if (straightenHoldRef.current) window.clearTimeout(straightenHoldRef.current.timer)
+    straightenHoldRef.current = null
+  }
+
+  // Resting the pointer at the end of a roughly straight pen or highlighter stroke turns it into a straight line.
+  function trackStraightenHold(stroke: ActiveInkStroke, clientX: number, clientY: number) {
+    if (stroke.straight || stroke.tool === 'line') return
+    const hold = straightenHoldRef.current
+    if (hold && Math.hypot(clientX - hold.x, clientY - hold.y) < STRAIGHTEN_HOLD_TOLERANCE) return
+    clearStraightenHold()
+    const timer = window.setTimeout(() => {
+      straightenHoldRef.current = null
+      if (strokeRef.current?.id !== stroke.id || !isRoughlyStraight(stroke.points, stroke.pageWidth, stroke.pageHeight)) return
+      stroke.straight = true
+      stroke.points = straightInkPoints(stroke.points[0], stroke.points.at(-1)!, stroke.pageWidth, stroke.pageHeight)
+      scheduleStrokePreview(stroke)
+    }, STRAIGHTEN_HOLD_MS)
+    straightenHoldRef.current = { timer, x: clientX, y: clientY }
+  }
+
   function removeStrokeListeners() {
+    clearStraightenHold()
     const listeners = strokeListenersRef.current
     if (!listeners) return
     window.removeEventListener('pointermove', listeners.move)
@@ -2080,7 +2102,8 @@ export function PdfPage({ pdf, page, paneId, pane, paneGestureOwnerRef, pageSwip
       if (!isThisStroke(nativeEvent) || (target instanceof Node && svg.contains(target))) return
       const nextPoint = pointFromNativeEvent(nativeEvent)
       if (!nextPoint) return
-      stroke.points = appendInkPoint(stroke.points, nextPoint, stroke.pageWidth, stroke.pageHeight)
+      stroke.points = extendInkStroke(stroke, nextPoint)
+      trackStraightenHold(stroke, nativeEvent.clientX, nativeEvent.clientY)
       scheduleStrokePreview(stroke)
     }
     const up = (nativeEvent: PointerEvent) => {
@@ -2694,7 +2717,8 @@ export function PdfPage({ pdf, page, paneId, pane, paneGestureOwnerRef, pageSwip
     const point = pointFromEvent(event, event.currentTarget, rotation)
     const stroke = strokeRef.current
     if (stroke?.pointerId === event.pointerId) {
-      stroke.points = appendInkPoint(stroke.points, point, stroke.pageWidth, stroke.pageHeight)
+      stroke.points = extendInkStroke(stroke, point)
+      trackStraightenHold(stroke, event.clientX, event.clientY)
       scheduleStrokePreview(stroke)
       return
     }
@@ -3041,11 +3065,10 @@ export function PdfPage({ pdf, page, paneId, pane, paneGestureOwnerRef, pageSwip
                     <strong>{t("필기 스타일")}</strong>
                     <div className="text-style-color" title={t("글자 색상")}>
                       <span>{t("색상")}</span>
-                      <ColorPresetButtons
+                      <AnnotationColorPicker
+                        key={annotation.id}
                         label={t("텍스트 색상")}
-                        className="annotation-color-presets text-style-color-presets"
-                        presets={ANNOTATION_COLOR_PRESETS}
-                        includeCurrentColor={false}
+                        className="text-style-color-presets"
                         value={annotation.style.color}
                         onChange={(color) => changeTextStyle(annotation.id, { color })}
                       />
@@ -3268,11 +3291,10 @@ export function PdfPage({ pdf, page, paneId, pane, paneGestureOwnerRef, pageSwip
         onClick={(event) => event.stopPropagation()}
       >
         <strong>{t('구간 강조 설정')}</strong>
-        <ColorPresetButtons
+        <AnnotationColorPicker
+          key={selectedRegion.id}
           label={t('구간 강조 색상')}
-          className="annotation-color-presets region-highlight-color-presets"
-          presets={ANNOTATION_COLOR_PRESETS}
-          includeCurrentColor={false}
+          className="region-highlight-color-presets"
           value={selectedRegion.color}
           onChange={(color) => {
             finishRegionOpacityChange()

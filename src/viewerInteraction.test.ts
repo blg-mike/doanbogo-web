@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { anchoredScrollOffset, canStartPaneGesture, classifyPageSwipe, classifyWheelInput, clientPointForPagePosition, isEditableTarget, isZoomFocusCurrent, MAX_ZOOM, MIN_ZOOM, nearestZoomLevel, pagePositionAtClientPoint, pinchPreviewTranslation, regionHighlightPointerAction, scrollOffsetForZoomFocus, stepZoomLevel, visiblePageCrop, visiblePageFocus, wheelActionForBurst, wheelZoom, ZOOM_LEVELS, ZOOM_STEP } from './viewerInteraction'
+import { anchoredScrollOffset, canStartPaneGesture, classifyPageSwipe, classifyWheelInput, clientPointForPagePosition, isEditableTarget, isPageSwipePointer, isTypingTarget, isZoomFocusCurrent, MAX_ZOOM, MIN_ZOOM, nearestZoomLevel, pagePositionAtClientPoint, pinchPreviewTranslation, regionHighlightPointerAction, scrollOffsetForZoomFocus, stepZoomLevel, visiblePageCrop, visiblePageFocus, wheelActionForBurst, wheelZoom, ZOOM_LEVELS, ZOOM_STEP } from './viewerInteraction'
 
 describe('PDF viewer input helpers', () => {
   it('selects a region on first contact and allows a later drag to move it with either selection tool', () => {
@@ -201,5 +201,23 @@ describe('PDF viewer input helpers', () => {
     const page = { tagName: 'DIV', closest: () => null }
     expect(isEditableTarget(input as unknown as EventTarget)).toBe(true)
     expect(isEditableTarget(page as unknown as EventTarget)).toBe(false)
+  })
+})
+
+describe('tool shortcuts and page swipe pointers', () => {
+  it('turns pages with a finger, a pen tip, or the primary mouse button', () => {
+    expect(isPageSwipePointer('touch', 0)).toBe(true)
+    expect(isPageSwipePointer('pen', 0)).toBe(true)
+    expect(isPageSwipePointer('mouse', 0)).toBe(true)
+    expect(isPageSwipePointer('pen', 2)).toBe(false)
+    expect(isPageSwipePointer('mouse', 2)).toBe(false)
+  })
+
+  it('recognizes typing targets', () => {
+    const target = (matches: boolean, isContentEditable = false) => ({ isContentEditable, closest: () => matches ? {} : null }) as unknown as EventTarget
+    expect(isTypingTarget(target(true))).toBe(true)
+    expect(isTypingTarget(target(false, true))).toBe(true)
+    expect(isTypingTarget(target(false))).toBe(false)
+    expect(isTypingTarget(null)).toBe(false)
   })
 })
