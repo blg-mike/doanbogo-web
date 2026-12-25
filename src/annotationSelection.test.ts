@@ -91,3 +91,12 @@ describe('annotationSelection', () => {
     expect(moved[1].points[0].y).toBeCloseTo(0.2025)
   })
 })
+
+describe('stroke scale on image pages', () => {
+  it('hits the drawn width of a stroke instead of its stored width', () => {
+    const stroke = { id: 'wide', type: 'highlight' as const, points: [{ x: 0.1, y: 0.5 }, { x: 0.9, y: 0.5 }], style: { color: '#FACC15', thickness: 10, opacity: 0.3, fontSize: 16 } }
+    const nearby = { x: 0.4, y: 0.51, width: 0.1, height: 0.1 }
+    expect(selectAnnotationsInRect([stroke], nearby, { width: 1000, height: 1000 })).toHaveLength(0)
+    expect(selectAnnotationsInRect([stroke], nearby, { width: 1000, height: 1000, strokeScale: 3 })).toHaveLength(1)
+  })
+})

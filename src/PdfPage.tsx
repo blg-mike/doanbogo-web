@@ -14,7 +14,8 @@ import { createColorworkGrid, resizeColorworkGridDisplay } from './colorwork'
 import { createInkAnnotation, createInkId, type ActiveInkStroke, type InkPoint, extendInkStroke, isRoughlyStraight, straightInkPoints, STRAIGHTEN_HOLD_MS, STRAIGHTEN_HOLD_TOLERANCE } from './inkStroke'
 import { shouldPreventTextNotePointerDefault, textNoteBoxAt, textNoteCounterRotation, textNoteGestureExceededThreshold } from './textNote'
 import { safeQrHref, shouldOpenLinkAfterGesture, type PdfQrLink } from './qr'
-import { rotatedPageSize } from './pageGeometry'
+import { imagePageStrokeScale, rotatedPageSize } from './pageGeometry'
+import { isImagePage } from './photoDocument'
 import { annotationSelectionBounds, clampAnnotationDelta, selectAnnotationsInRect, translateAnnotations, type AnnotationDelta, type AnnotationRect } from './annotationSelection'
 import { displayRectToPageRect, focusBandHeightRatio, focusDimOpacity, focusRowSpacing, guideGeometryForRotation, pageRectToDisplayRect } from './focusGeometry'
 import { canStartPaneGesture, clientPointForPagePosition, classifyPageSwipe, classifyWheelInput, isEditableTarget, isPageSwipePointer, isZoomFocusCurrent, MAX_ZOOM, MIN_ZOOM, nearestZoomLevel, PAGE_SWIPE_MAX_DURATION, pagePositionAtClientPoint, pinchPreviewTranslation, regionHighlightPointerAction, scrollOffsetForZoomFocus, visiblePageCrop, visiblePageFocus, wheelActionForBurst, wheelZoom, type WheelInput, type ZoomFocus } from './viewerInteraction'
@@ -513,7 +514,7 @@ export function PdfPage({ pdf, page, paneId, pane, paneGestureOwnerRef, pageSwip
   const renderSequence = useRef(0)
   const lastRenderPage = useRef<{ page: number; rotation: PageRotation } | null>(null)
   const [size, setSize] = useState<Size>({ width: 0, height: 0 })
-  const [displayedSize, setDisplayedSize] = useState<{ page: Size; css: Size } | null>(null)
+  const [displayedSize, setDisplayedSize] = useState<{ page: Size & { strokeScale: number }; css: Size } | null>(null)
   const [displayedRaster, setDisplayedRaster] = useState<{ pdf: PDFDocumentProxy; page: number; zoom: number; rotation: PageRotation; scale: number } | null>(null)
   const [readyKey, setReadyKey] = useState('')
   const [detailRequest, setDetailRequest] = useState({ key: '', revision: 0 })
@@ -927,7 +928,7 @@ export function PdfPage({ pdf, page, paneId, pane, paneGestureOwnerRef, pageSwip
         target.style.height = base.height * cssScale + 'px'
         targetContext.drawImage(staging, 0, 0)
         const css = { width: base.width * cssScale, height: base.height * cssScale }
-        setDisplayedSize({ page: { width: base.width, height: base.height }, css })
+        setDisplayedSize({ page: { width: base.width, height: base.height, strokeScale: isImagePage(pdfPage) ? imagePageStrokeScale(base) : 1 }, css })
         setDisplayedRaster({ pdf, page, zoom: pane.zoom, rotation, scale: rasterScale })
         setReadyKey(renderKey)
       } catch (cause) {
@@ -2958,10 +2959,10 @@ export function PdfPage({ pdf, page, paneId, pane, paneGestureOwnerRef, pageSwip
               />}
               {work.annotations.filter((annotation) => annotation.type !== 'text').map((annotation) => {
                 const move = annotationSelectionMovePreview?.ids.includes(annotation.id) ? annotationSelectionMovePreview.delta : null
-                return <path key={annotation.id} d={annotationPath(annotation, pageSize.width, pageSize.height)} transform={move ? 'translate(' + move.x * pageSize.width + ' ' + move.y * pageSize.height + ')' : undefined} fill="none" stroke={annotation.style.color} strokeWidth={annotation.style.thickness} strokeOpacity={annotation.style.opacity} strokeLinecap="round" strokeLinejoin="round" style={{ mixBlendMode: annotation.type === 'highlight' ? 'multiply' : 'normal', pointerEvents: tool === 'text' ? 'auto' : 'none' }} />
+                return <path key={annotation.id} d={annotationPath(annotation, pageSize.width, pageSize.height)} transform={move ? 'translate(' + move.x * pageSize.width + ' ' + move.y * pageSize.height + ')' : undefined} fill="none" stroke={annotation.style.color} strokeWidth={annotation.style.thickness * pageSize.strokeScale} strokeOpacity={annotation.style.opacity} strokeLinecap="round" strokeLinejoin="round" style={{ mixBlendMode: annotation.type === 'highlight' ? 'multiply' : 'normal', pointerEvents: tool === 'text' ? 'auto' : 'none' }} />
               })}
-              {visiblePendingStrokePreviews.map(({ annotation }) => <path key={'pending-' + annotation.id} d={annotationPath(annotation, pageSize.width, pageSize.height)} fill="none" stroke={annotation.style.color} strokeWidth={annotation.style.thickness} strokeOpacity={annotation.style.opacity} strokeLinecap="round" strokeLinejoin="round" style={{ mixBlendMode: annotation.type === 'highlight' ? 'multiply' : 'normal', pointerEvents: 'none' }} />)}
-              {currentDraft && <path d={annotationPath(currentDraft, pageSize.width, pageSize.height)} fill="none" stroke={currentDraft.style.color} strokeWidth={currentDraft.style.thickness} strokeOpacity={currentDraft.style.opacity} strokeLinecap="round" strokeLinejoin="round" style={{ mixBlendMode: currentDraft.type === 'highlight' ? 'multiply' : 'normal', pointerEvents: 'none' }} />}
+              {visiblePendingStrokePreviews.map(({ annotation }) => <path key={'pending-' + annotation.id} d={annotationPath(annotation, pageSize.width, pageSize.height)} fill="none" stroke={annotation.style.color} strokeWidth={annotation.style.thickness * pageSize.strokeScale} strokeOpacity={annotation.style.opacity} strokeLinecap="round" strokeLinejoin="round" style={{ mixBlendMode: annotation.type === 'highlight' ? 'multiply' : 'normal', pointerEvents: 'none' }} />)}
+              {currentDraft && <path d={annotationPath(currentDraft, pageSize.width, pageSize.height)} fill="none" stroke={currentDraft.style.color} strokeWidth={currentDraft.style.thickness * pageSize.strokeScale} strokeOpacity={currentDraft.style.opacity} strokeLinecap="round" strokeLinejoin="round" style={{ mixBlendMode: currentDraft.type === 'highlight' ? 'multiply' : 'normal', pointerEvents: 'none' }} />}
               {selectedRegion && active && tool === 'pan' && <rect
                 x={selectedRegion.x * pageSize.width}
                 y={selectedRegion.y * pageSize.height}
@@ -3232,6 +3233,7 @@ export function PdfPage({ pdf, page, paneId, pane, paneGestureOwnerRef, pageSwip
                 key={work.documentId + ':' + page + ':' + paneId}
                 width={guidePageSize.width}
                 height={guidePageSize.height}
+                strokeScale={pageSize?.strokeScale}
                 cssWidth={rotatedCssSize.width}
                 cssHeight={rotatedCssSize.height}
                 renderedZoom={displayedRaster?.zoom ?? pane.zoom}

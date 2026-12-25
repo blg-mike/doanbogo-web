@@ -9,7 +9,7 @@ export interface AnnotationRect {
 
 export interface AnnotationPageSize {
   width: number
-  height: number
+  height: number; strokeScale?: number
 }
 
 export interface AnnotationDelta {
@@ -104,8 +104,8 @@ function annotationVisibleTextBounds(annotation: AnnotationRecord, pageSize: Ann
 function annotationBounds(annotation: AnnotationRecord, pageSize: AnnotationPageSize, rotation: PageRotation): AnnotationRect | null {
   if (annotation.type === 'text') return annotationVisibleTextBounds(annotation, pageSize, rotation)
   if ((annotation.type !== 'pen' && annotation.type !== 'highlight') || !annotation.points.length || pageSize.width <= 0 || pageSize.height <= 0) return null
-  const radiusX = Math.max(0, annotation.style.thickness) / (2 * pageSize.width)
-  const radiusY = Math.max(0, annotation.style.thickness) / (2 * pageSize.height)
+  const radiusX = Math.max(0, annotation.style.thickness) * (pageSize.strokeScale ?? 1) / (2 * pageSize.width)
+  const radiusY = Math.max(0, annotation.style.thickness) * (pageSize.strokeScale ?? 1) / (2 * pageSize.height)
   const xs = annotation.points.map((point) => point.x)
   const ys = annotation.points.map((point) => point.y)
   const left = Math.max(0, Math.min(...xs) - radiusX)
@@ -121,7 +121,7 @@ function annotationIntersects(annotation: AnnotationRecord, selection: Annotatio
     return box !== null && rectsOverlap(box, selection)
   }
   if ((annotation.type !== 'pen' && annotation.type !== 'highlight') || !annotation.points.length || pageSize.width <= 0 || pageSize.height <= 0) return false
-  const radius = Math.max(0, annotation.style.thickness) / 2
+  const radius = Math.max(0, annotation.style.thickness) * (pageSize.strokeScale ?? 1) / 2
   const points = annotation.points.map((point) => ({ x: point.x * pageSize.width, y: point.y * pageSize.height }))
   const pixelRect = { x: selection.x * pageSize.width, y: selection.y * pageSize.height, width: selection.width * pageSize.width, height: selection.height * pageSize.height }
   if (points.length === 1) return pointToRectDistance(points[0], pixelRect) <= radius

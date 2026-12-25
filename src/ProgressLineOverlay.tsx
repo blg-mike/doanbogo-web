@@ -57,12 +57,12 @@ function guideThickness(guide: ProgressGuide, defaultThickness: number) {
   return guide.thickness ?? (guide.role === 'reference' ? defaultThickness * 0.5 : Math.max(2, defaultThickness))
 }
 
-function guideStrokeWidth(guide: ProgressGuide, defaultThickness: number) {
+function guideStrokeWidth(guide: ProgressGuide, defaultThickness: number, strokeScale: number) {
   return guide.thickness === undefined
     ? guide.role === 'reference'
-      ? Math.max(1, progressLineStrokeWidth(defaultThickness * 0.5))
-      : Math.max(2, progressLineStrokeWidth(defaultThickness))
-    : Math.max(0.5, progressLineStrokeWidth(guide.thickness))
+      ? Math.max(1, progressLineStrokeWidth(defaultThickness * 0.5, strokeScale))
+      : Math.max(2, progressLineStrokeWidth(defaultThickness, strokeScale))
+    : Math.max(0.5, progressLineStrokeWidth(guide.thickness, strokeScale))
 }
 
 function ignoreProgressLineZoomDismiss(target: Element, event: PointerEvent) {
@@ -156,11 +156,12 @@ function updateGuideWork(work: PageWorkRecord, guideId: string, changes: Partial
   }
 }
 
-export function ProgressLineOverlay({ width, height, cssWidth, cssHeight, renderedZoom, previewScale, work, counters, rotation, active, disabled, defaultColor, defaultOpacity, defaultThickness, onActivate, onWorkChange }: {
+export function ProgressLineOverlay({ width, height, strokeScale = 1, cssWidth, cssHeight, renderedZoom, previewScale, work, counters, rotation, active, disabled, defaultColor, defaultOpacity, defaultThickness, onActivate, onWorkChange }: {
   width: number
   height: number
   cssWidth: number
   cssHeight: number
+  strokeScale?: number
   renderedZoom: number
   previewScale: number
   work: PageWorkRecord
@@ -879,7 +880,7 @@ export function ProgressLineOverlay({ width, height, cssWidth, cssHeight, render
         const start = guide.xStartRatio ?? 0.15
         const end = guide.xEndRatio ?? 0.85
         const y = calibrationFirstPosition * height
-        return <g pointerEvents="none"><line x1={start * width} x2={end * width} y1={y} y2={y} stroke={guide.color ?? defaultColor} strokeWidth={Math.max(2, progressLineStrokeWidth(defaultThickness))} strokeOpacity="0.28" strokeDasharray="10 8" /><text x={start * width + 8} y={Math.max(12, y - 6)} fill={guide.color ?? defaultColor} fontSize={Math.max(10, width / 100)}>{t("현재 단")}</text></g>
+        return <g pointerEvents="none"><line x1={start * width} x2={end * width} y1={y} y2={y} stroke={guide.color ?? defaultColor} strokeWidth={Math.max(2, progressLineStrokeWidth(defaultThickness, strokeScale))} strokeOpacity="0.28" strokeDasharray="10 8" /><text x={start * width + 8} y={Math.max(12, y - 6)} fill={guide.color ?? defaultColor} fontSize={Math.max(10, width / 100)}>{t("현재 단")}</text></g>
       })()}
       {calibrationPreviewPositions.map(({ step, unclamped }) => {
         const guide = displayedGuides.find((item) => item.id === calibration?.guideId)
@@ -889,7 +890,7 @@ export function ProgressLineOverlay({ width, height, cssWidth, cssHeight, render
         const end = guide.xEndRatio ?? 0.85
         const label = step === 0 ? t('현재') : '+' + formatNumber(step)
         return <g key={step} pointerEvents="none" opacity={step === 0 ? 0.36 : 0.24}>
-          <line x1={start * width} x2={end * width} y1={y} y2={y} stroke={guide.color ?? defaultColor} strokeWidth={Math.max(2, progressLineStrokeWidth(defaultThickness))} strokeDasharray="10 8" />
+          <line x1={start * width} x2={end * width} y1={y} y2={y} stroke={guide.color ?? defaultColor} strokeWidth={Math.max(2, progressLineStrokeWidth(defaultThickness, strokeScale))} strokeDasharray="10 8" />
           <text x={start * width + 8} y={Math.max(12, y - 6)} fill={guide.color ?? defaultColor} fontSize={Math.max(10, width / 100)}>{label}{unclamped < 0 || unclamped > 1 ? t(' · 경계') : ''}</text>
         </g>
       })}
@@ -902,7 +903,7 @@ export function ProgressLineOverlay({ width, height, cssWidth, cssHeight, render
         const color = guide.color ?? defaultColor
         const selected = selectedId === guide.id
         const markerX = guide.markerProgress === undefined ? null : (start + (end - start) * guide.markerProgress) * width
-        const stroke = guideStrokeWidth(guide, defaultThickness)
+        const stroke = guideStrokeWidth(guide, defaultThickness, strokeScale)
         const unitX = sx / Math.max(previewScale, 0.0001)
         const unitY = sy / Math.max(previewScale, 0.0001)
         const pin = markerX === null ? null : progressMarkerPin(markerX, y, stroke, unitX, unitY, width, height)

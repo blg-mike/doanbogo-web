@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDefaultPrimaryProgressGuide, DEFAULT_PROGRESS_LINE_THICKNESS, ensurePrimaryProgressGuide, guideRowPosition, keepProgressLinePopoverOpenDuringZoom, migrateProgressGuides, prepareProgressGuidesForDirectInteraction, progressGuideCandidates, progressGuideMoveExceededThreshold, progressLinePopoverPageAnchor, progressLinePopoverPlacement, progressLinePopoverScreenPoint, progressLineStrokeWidth, progressMarkerPin, progressMarkerProgressFromPointer, shouldDismissProgressLinePopoverAfterTouch } from './progressLines'
+import { imagePageStrokeScale } from './pageGeometry'
 import type { PageWorkRecord } from './types'
 
 function legacyWork(): PageWorkRecord {
@@ -138,6 +139,15 @@ describe('progress line zoom thickness', () => {
     const settledCssThickness = settledStroke * targetCssWidth / pageWidth
 
     expect(previewCssThickness).toBeCloseTo(settledCssThickness)
+  })
+
+  it('draws lines on photo pages as thick as on an A4 PDF', () => {
+    const photo = { width: 1920, height: 2560 }
+    const cssWidth = 700
+    const onPhoto = progressLineStrokeWidth(12, imagePageStrokeScale(photo)) * cssWidth / photo.width
+    expect(onPhoto).toBeCloseTo(progressLineStrokeWidth(12) * cssWidth / 595)
+    expect(imagePageStrokeScale({ width: 2560, height: 1920 })).toBe(imagePageStrokeScale(photo))
+    expect(imagePageStrokeScale({ width: 400, height: 500 })).toBe(1)
   })
 
   it('flips the pin below the line near the top edge and keeps its head inside the page', () => {

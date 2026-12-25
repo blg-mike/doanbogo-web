@@ -10,8 +10,8 @@ export function progressMarkerProgressFromPointer(pointerX: number, start: numbe
   return Math.min(1, Math.max(0, (pointerX - grabOffset - start) / Math.max(0.001, end - start)))
 }
 
-export function progressLineStrokeWidth(thickness: number) {
-  return thickness
+export function progressLineStrokeWidth(thickness: number, strokeScale = 1) {
+  return thickness * strokeScale
 }
 
 export function shouldDismissProgressLinePopoverAfterTouch(activeTouchPointers: number, usedMultipleTouches: boolean, cancelled: boolean) {

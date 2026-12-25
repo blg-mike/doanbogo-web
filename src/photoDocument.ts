@@ -24,6 +24,11 @@ function viewportFor(width: number, height: number, scale: number): PhotoViewpor
   }
 }
 
+/** True for photo pages and pages appended as images, whose size is in pixels instead of PDF points. */
+export function isImagePage(page: object) {
+  return 'imagePage' in page && page.imagePage === true
+}
+
 function imageFromBlob(blob: Blob) {
   if (typeof createImageBitmap === 'function') return createImageBitmap(blob)
   return new Promise<HTMLImageElement>((resolve, reject) => {
@@ -38,6 +43,7 @@ function imageFromBlob(blob: Blob) {
 /** 저장된 사진 한 장을 pdf.js 페이지처럼 렌더할 수 있는 객체로 감싼다. */
 function photoPageProxy(photo: PhotoPageRecord, pageNumber: number) {
       const pageProxy = {
+        imagePage: true,
         pageNumber,
         rotate: 0,
         width: photo.width,
