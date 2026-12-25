@@ -52,7 +52,7 @@
 .project-actions .primary { border-color: var(--color-primary); color: var(--color-primary-text); background: var(--color-primary); }
 .report-list { display: grid; gap: 0; }
 .report-list .home-report-card { max-width: 540px; padding: 16px 0; border: 0; border-bottom: 1px solid var(--color-divider); border-radius: 0; }
-.new-project-options { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.new-project-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
 .new-project-options button { min-height: 145px; display: grid; justify-items: center; align-content: center; gap: 8px; border: 1px solid var(--color-divider); border-radius: 10px; color: var(--color-text-secondary); background: var(--color-surface); font-weight: 600; cursor: pointer; }
 .new-project-options small { color: var(--color-text-secondary); font-size: 14px; font-weight: 400; }
 .collection-empty { color: var(--color-text-secondary); font-size: 14px; }

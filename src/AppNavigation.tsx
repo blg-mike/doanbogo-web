@@ -2,20 +2,19 @@ import { t } from './locales/index'
 import type { LocaleKey } from './locales/index'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink } from 'react-router-dom'
-import { Ruler, FileText, FolderOpen, Grid3X3, MoreHorizontal } from 'lucide-react'
+import { Ruler, FileText, FolderOpen, MoreHorizontal } from 'lucide-react'
 import WorkspaceLanguageSelect from './WorkspaceLanguageSelect'
 import { useLocale } from './locales'
 import { openAnalyticsSettings } from './analytics'
 import yyLogo from '../assets/brand/logo.png'
 import yarnGiftIcon from '../assets/viewer/yarn-gift-icon.png'
 
-export type AppSection = 'projects' | 'reports' | 'patterns' | 'gaugebook'
+export type AppSection = 'projects' | 'reports' | 'gaugebook'
 
 const links: { to: string; label: LocaleKey | '게이지북'; icon: typeof FolderOpen; section: AppSection }[] = [
   { to: '/projects', label: '프로젝트', icon: FolderOpen, section: 'projects' },
   { to: '/reports', label: '보고서', icon: FileText, section: 'reports' },
   { to: '/gaugebook', label: '게이지북', icon: Ruler, section: 'gaugebook' },
-  { to: '/charts/new', label: '패턴 만들기', icon: Grid3X3, section: 'patterns' },
 ] as const
 
 const homepageHref = import.meta.env.DEV ? '/homepage/' : '/'

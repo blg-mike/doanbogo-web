@@ -22,7 +22,6 @@ export const fi: Record<string, string> = {
   "보관": "Arkisto",
   "휴지통": "Roskakori",
   "사진 추가": "Lisää kuvia",
-  "차트 만들기": "Luo kaavio",
   "정렬": "Järjestä",
   "보기 방식": "Näkymä",
   "표지 보기": "Kansinäkymä",

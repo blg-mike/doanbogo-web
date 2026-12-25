@@ -22,7 +22,6 @@ export const nb: Record<string, string> = {
   "보관": "Arkiv",
   "휴지통": "Papirkurv",
   "사진 추가": "Legg til bilder",
-  "차트 만들기": "Opprett diagram",
   "정렬": "Sorter",
   "보기 방식": "Visning",
   "표지 보기": "Omslagsvisning",

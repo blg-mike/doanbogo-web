@@ -13,7 +13,6 @@ const ReportsPage = lazy(() => import('./ReportsPage'))
 const NewProject = lazy(() => import('./NewProject'))
 const StandaloneReportRoute = lazy(() => import('./StandaloneReportRoute'))
 const Viewer = lazy(() => import('./Viewer'))
-const ChartCreate = lazy(() => import('./ChartCreate'))
 const ChartEditor = lazy(() => import('./ChartEditor'))
 
 function ViewerRoute() {
@@ -85,7 +84,6 @@ export default function App() {
         <Route path="/reports" element={<Suspense fallback={<BrandLoading kind="report" requestId="reports-module" layout="screen" />}><ReportsPage /></Suspense>} />
         <Route path="/report/:documentId/:reportId" element={<Suspense fallback={<BrandLoading kind="report" requestId="report-module" layout="screen" />}><StandaloneReportRoute /></Suspense>} />
         <Route path="/viewer/:id" element={<ViewerRoute />} />
-        <Route path="/charts/new" element={<Suspense fallback={<BrandLoading kind="chart" requestId="chart-create-module" layout="screen" />}><ChartCreate /></Suspense>} />
         <Route path="/chart/:id" element={<Suspense fallback={<BrandLoading kind="chart" requestId="chart-editor-module" layout="screen" />}><ChartEditor /></Suspense>} />
         <Route path="*" element={<Navigate to="/projects" replace />} />
       </Routes>

@@ -22,7 +22,6 @@ export const de: Record<string, string> = {
   "보관": "Archiv",
   "휴지통": "Papierkorb",
   "사진 추가": "Fotos hinzufügen",
-  "차트 만들기": "Diagramm erstellen",
   "정렬": "Sortieren",
   "보기 방식": "Ansicht",
   "표지 보기": "Titelbild",

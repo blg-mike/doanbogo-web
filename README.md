@@ -1,6 +1,6 @@
 # 니트피크 웹
 
-React·TypeScript·Vite·PDF.js 기반 뜨개 작업 도구. 한국어는 니트피크, 그 외 언어는 KnitPeek다. 홈페이지와 뷰어 앱으로 구성되며, PDF·사진·독립 차트와 작업 기록을 브라우저 로컬에 저장한다.
+React·TypeScript·Vite·PDF.js 기반 뜨개 작업 도구. 한국어는 니트피크, 그 외 언어는 KnitPeek다. 홈페이지와 뷰어 앱으로 구성되며, PDF·사진과 작업 기록을 브라우저 로컬에 저장한다.
 
 ## 폴더
 - `src/`: 뷰어 앱(React). `homepage/`: 홈페이지 원본과 법률 문서(`homepage/legal/`).

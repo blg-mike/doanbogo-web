@@ -1,5 +1,5 @@
 import type { ChartCraft, ChartDocument, CrochetSymbolId } from './types'
-import { formatNumber, t } from './locales'
+import { t } from './locales'
 
 export const defaultPalette = ['#e34b4b', '#f3b21a', '#79bb45', '#288ed4', '#694bc6', '#df72b2', '#9c694c', '#ffffff']
 
@@ -38,15 +38,6 @@ export function createGridChart(craft: Exclude<ChartCraft, 'crochet'>, width: nu
       cellHeight: cellSize[craft][1],
       highlightLines: highlightInterval ? [{ interval: highlightInterval, color: '#52616b', thickness: 2 }, { interval: 0, color: '#000000', thickness: 1 }] : [],
     },
-  }
-}
-
-export function createCrochetChart(): ChartDocument {
-  const now = Date.now()
-  return {
-    id: crypto.randomUUID(), title: t('제목 없음'), craft: 'crochet', createdAt: now, updatedAt: now, lastOpenedAt: null,
-    unit: 'in', width: 20, height: 20, gaugeStitches: 18, gaugeRows: 24, palette: [...defaultPalette],
-    cells: [], objects: [], layers: [{ id: crypto.randomUUID(), name: t('레이어 {count}', { count: formatNumber(1) }), visible: true, locked: false }],
   }
 }
 

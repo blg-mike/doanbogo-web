@@ -22,7 +22,6 @@ export const da: Record<string, string> = {
   "보관": "Arkiv",
   "휴지통": "Papirkurv",
   "사진 추가": "Tilføj fotos",
-  "차트 만들기": "Opret diagram",
   "정렬": "Sortér",
   "보기 방식": "Visning",
   "표지 보기": "Omslag",

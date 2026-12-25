@@ -22,7 +22,6 @@ export const en: Record<string, string> = {
   "보관": "Archived",
   "휴지통": "Trash",
   "사진 추가": "Add photos",
-  "차트 만들기": "Create chart",
   "정렬": "Sort",
   "보기 방식": "View mode",
   "표지 보기": "Cover view",
