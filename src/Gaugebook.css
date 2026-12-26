@@ -1,50 +1,110 @@
-.gaugebook {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  & .welcome-row { gap: 12px; }
-  & .document-count { flex: none; }
-  & .gauge-toolbar-actions, & .row, & .actions, & .photoStrip { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-  & .gauge-toolbar-actions { margin-left: auto; }
-  & .spread { justify-content: space-between; }
-  & .card { position: relative; min-width: 0; }
-  & .document-card { display: flex; text-decoration: none; color: inherit; }
-  & .document-card:not(.list-card) { flex-direction: column; }
-  & .cover, & .placeholder { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--color-primary-soft); }
-  & .placeholder { display: grid; place-items: center; color: var(--color-text-muted); }
-  & .pick { position: absolute; top: 8px; right: 8px; }
-  & .picked { outline: 2px solid var(--color-primary); }
-  & .pageHead { margin-bottom: 20px; }
-  & .pageHead h1 { margin: 8px 0 0; font-size: var(--font-title); }
-  & .back, & .muted, & dt { color: var(--color-text-secondary); }
-  & .layout, & .fields, & .compare { display: grid; gap: 16px; }
-  & .layout { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); align-items: start; }
-  & .fields { grid-template-columns: repeat(2, minmax(0,1fr)); }
-  & .compare { grid-template-columns: repeat(var(--cols), minmax(0,1fr)); }
-  & .field { display: grid; gap: 4px; min-width: 0; }
-  & .field :is(input, select, textarea) { width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; background: var(--color-surface); border: 1px solid var(--color-divider); border-radius: 10px; font: inherit; color: inherit; }
-  & .panel, & .filterbox { padding: 16px 0; border-bottom: 1px solid var(--color-divider); }
-  & .panel h2, & .compare h3 { font-size: var(--font-section); }
-  & .sep { margin: 16px 0; border-top: 1px solid var(--color-divider); }
-  & .result { margin-top: 12px; padding: 12px; background: var(--color-primary-soft); border-radius: 10px; }
-  & .result strong { font-size: var(--font-title); }
-  & .result summary { cursor: pointer; }
-  & .photoStrip figure { margin: 0; width: 104px; }
-  & .photoStrip img { width: 84px; height: 66px; object-fit: cover; }
-  & .savebar { display: flex; justify-content: end; padding: 12px 0; }
-  & dl { margin: 0; }
-  & dt { margin-top: 8px; }
-  & dd { margin: 0; }
-  & dialog { position: fixed; margin: auto; padding: 40px 12px 12px; width: fit-content; max-width: 90vw; }
-  & dialog::backdrop { background: rgb(15 23 42 / 50%); }
-  & .close { position: absolute; top: 0; right: 0; }
-  & .lightbox { max-width: 100%; max-height: 72vh; object-fit: contain; }
-  & #toast:not(:empty) { position: fixed; left: 50%; bottom: 160px; z-index: 51; transform: translateX(-50%); padding: 10px 16px; border-radius: 10px; background: var(--color-primary-soft); color: var(--color-primary-pressed); }
+/* 게이지북: 앱 셸·목록은 공용 스타일을 쓰고, 여기서는 게이지북 전용 배치만 시맨틱 토큰으로 정한다. */
+.gaugebook { min-width: 0; color: var(--color-text); font-size: var(--font-control); line-height: 1.5; overflow-wrap: anywhere; }
+.gaugebook :where(h1, h2, h3, p:not(.eyebrow), dl, dd, figure) { margin: 0; }
+.gaugebook :is(h2, h3) { line-height: 1.35; letter-spacing: -.2px; }
+.gaugebook h2 { font-size: var(--font-section); font-weight: 700; }
+.gaugebook h2 small { color: var(--color-text-secondary); font-size: var(--font-meta); font-weight: 500; }
+.gaugebook h3 { font-size: var(--font-label); font-weight: 600; }
+.gaugebook .muted, .gaugebook .welcome-copy { color: var(--color-text-secondary); font-size: var(--font-description); word-break: keep-all; }
+.gaugebook :is(.primary-button, .secondary-button) { flex: none; min-width: var(--control-height); text-decoration: none; white-space: nowrap; }
+.gaugebook .secondary-button { padding: 0 var(--space-3); }
+.gaugebook .secondary-button.danger { color: var(--color-danger); }
+
+/* 목록 */
+.gaugebook .welcome-row { gap: var(--space-3); }
+.gaugebook .welcome-row > div:first-child { min-width: 0; }
+.gaugebook .welcome-copy { margin-top: var(--space-2); }
+.gaugebook .document-count { flex: none; }
+.gaugebook .sort-select select { font-size: var(--font-control); }
+.gaugebook .gauge-toolbar .view-toggle { margin-left: auto; }
+.gaugebook .gauge-toolbar-actions, .gaugebook .actions, .gaugebook .photoStrip { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.gaugebook .filterbox { padding: var(--space-4) 0; border-bottom: 1px solid var(--color-divider); }
+.gaugebook .filterbox .secondary-button { align-self: end; justify-self: start; }
+.gaugebook .pick-bar { justify-content: space-between; padding: var(--space-3) 0; border-bottom: 1px solid var(--color-divider); }
+.gaugebook .card { position: relative; min-width: 0; }
+.gaugebook .document-card { display: flex; height: 100%; color: inherit; text-decoration: none; }
+.gaugebook .document-card:not(.list-card) { flex-direction: column; }
+.gaugebook .cover-button { flex: none; align-items: stretch; padding: 0; }
+.gaugebook .document-card:not(.list-card) .cover-button { height: auto; aspect-ratio: 4 / 3; }
+.gaugebook .cover-button :is(.cover, .placeholder) { height: 100%; aspect-ratio: auto; }
+.gaugebook .list-card .cover-button { height: 85px; }
+.gaugebook .picking .list-card .document-info { padding-right: 96px; }
+.gaugebook .list-card .placeholder { font-size: var(--font-micro); line-height: 1.3; }
+.gaugebook .document-info { display: grid; align-content: start; gap: var(--space-1); }
+.gaugebook .document-info .card-title { font-size: var(--font-label); }
+.gaugebook .document-info .document-meta { margin: 0; font-size: var(--font-meta); }
+.gaugebook .card-gauge { font-size: var(--font-control); font-weight: 600; font-variant-numeric: tabular-nums; }
+.gaugebook .card-state { color: var(--color-text-secondary); font-size: var(--font-micro); }
+.gaugebook .pick { position: absolute; top: var(--space-2); right: var(--space-2); color: var(--color-primary); background: var(--color-surface); }
+.gaugebook .picked { outline: 2px solid var(--color-primary); }
+.gaugebook .picked .pick { color: var(--color-primary-text); background: var(--color-primary); }
+
+/* 등록·상세·비교 */
+.gaugebook .cover, .gaugebook .placeholder { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--color-primary-soft); }
+.gaugebook .placeholder { display: grid; place-items: center; padding: var(--space-2); color: var(--color-text-secondary); font-size: var(--font-meta); text-align: center; }
+.gaugebook .pageHead { margin-bottom: var(--space-2); }
+.gaugebook .pageHead h1 { font-size: var(--font-title); font-weight: 700; line-height: 1.3; letter-spacing: -.4px; }
+.gaugebook .back { display: inline-flex; align-items: center; min-height: var(--control-height); color: var(--color-text-secondary); font-size: var(--font-control); font-weight: 500; text-decoration: none; }
+.gaugebook .layout, .gaugebook .fields, .gaugebook .compare { display: grid; gap: var(--space-4); }
+.gaugebook .layout { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); align-items: start; column-gap: var(--space-6); }
+.gaugebook .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.gaugebook .compare { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); margin-top: var(--space-4); }
+.gaugebook .compare a { display: grid; gap: var(--space-2); color: inherit; text-decoration: none; }
+.gaugebook .panel { display: grid; gap: var(--space-3); padding: var(--space-5) 0; border-bottom: 1px solid var(--color-divider); }
+.gaugebook .panel > * { min-width: 0; }
+.gaugebook .panel > .secondary-button { justify-self: start; }
+.gaugebook .sep { border-top: 1px solid var(--color-divider); }
+.gaugebook .field { display: grid; align-content: start; gap: var(--space-1); min-width: 0; color: var(--color-text); font-size: var(--font-control); font-weight: 600; }
+.gaugebook .field :is(input, select, textarea) { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; min-height: var(--control-height); margin: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--control-radius); color: var(--color-text); background-color: var(--color-surface); font-family: inherit; font-size: var(--font-body); font-weight: 400; line-height: 1.5; letter-spacing: inherit; -webkit-appearance: none; appearance: none; }
+.gaugebook .field textarea { resize: vertical; }
+.gaugebook .field select { padding-right: 36px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748B' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; text-overflow: ellipsis; }
+.gaugebook .field input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+.gaugebook .field input::placeholder { color: var(--color-text-muted); opacity: 1; }
+.gaugebook .field :is(input, select, textarea):focus { border-color: var(--color-primary); }
+.gaugebook .check { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-height); font-size: var(--font-control); cursor: pointer; }
+.gaugebook .check input { width: 20px; height: 20px; margin: 0; accent-color: var(--color-primary); }
+.gaugebook summary { min-height: var(--control-height); align-content: center; color: var(--color-text-secondary); font-size: var(--font-control); font-weight: 500; cursor: pointer; }
+.gaugebook .result { padding: var(--space-3) var(--space-4); border-radius: var(--control-radius); background: var(--color-primary-soft); font-size: var(--font-control); }
+.gaugebook .result small { color: var(--color-text-secondary); font-size: var(--font-meta); }
+.gaugebook .result strong { font-size: var(--font-title); font-weight: 700; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.gaugebook .photo-open { display: block; padding: 0; border: 0; border-radius: var(--badge-radius); overflow: hidden; background: transparent; cursor: pointer; }
+.gaugebook .photoStrip { align-items: flex-start; gap: var(--space-3); }
+.gaugebook .photoStrip:empty { display: none; }
+.gaugebook .photoStrip figure { width: 104px; }
+.gaugebook .photoStrip img { display: block; width: 104px; height: 80px; object-fit: cover; }
+.gaugebook .photoStrip figcaption { padding: var(--space-1) 0; color: var(--color-text-secondary); font-size: var(--font-micro); }
+.gaugebook .photoStrip figure { display: flex; flex-wrap: wrap; }
+.gaugebook .photoStrip figcaption { width: 100%; }
+.gaugebook .photoStrip .secondary-button { flex: 1 1 50%; justify-content: flex-start; padding: 0; }
+.gaugebook .photoStrip .secondary-button[data-act^="cover"] { flex-basis: 100%; }
+.gaugebook :is(.photoStrip .secondary-button[data-act^="remove"], .secondary-button[data-act^="dropYarn"]) { color: var(--color-danger); }
+.gaugebook .secondary-button:is([data-act="upload"], [data-act="camera"], [data-act="addYarn"]) { color: var(--color-primary); background: var(--color-primary-soft); }
+.gaugebook .layout > div > .photoStrip { margin-top: var(--space-3); }
+.gaugebook .savebar { display: flex; justify-content: flex-end; padding: var(--space-4) 0; }
+.gaugebook dl { display: grid; }
+.gaugebook dt { color: var(--color-text-secondary); font-size: var(--font-meta); }
+.gaugebook dd { padding-bottom: var(--space-3); font-size: var(--font-control); }
+.gaugebook dd:last-child { padding-bottom: 0; }
+.gaugebook dialog { position: fixed; box-sizing: border-box; width: fit-content; max-width: calc(100vw - 32px); margin: auto; padding: 52px var(--space-3) var(--space-3); }
+.gaugebook dialog::backdrop { background: rgb(15 23 42 / 50%); }
+.gaugebook .close { position: absolute; top: var(--space-1); right: var(--space-1); font-size: var(--font-title); }
+.gaugebook .lightbox { display: block; max-width: 100%; max-height: 72vh; object-fit: contain; }
+.gaugebook #toast:not(:empty) { position: fixed; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 51; width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; padding: var(--space-3) var(--space-4); transform: translateX(-50%); border-radius: var(--control-radius); color: var(--color-primary-pressed); background: var(--color-primary-soft); box-shadow: 0 8px 24px rgba(17,24,39,.12); font-size: var(--font-control); }
+
+@media (max-width: 767px) {
+  .gaugebook .layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .gaugebook .compare { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gaugebook .gauge-toolbar-actions { width: 100%; }
+  .gaugebook .gauge-toolbar-actions > * { flex: 1 1 auto; }
+  .gaugebook .gauge-toolbar > .secondary-button { padding: 0 var(--space-2); }
+  .gaugebook .sort-select select { max-width: none; font-size: 16px; }
+  .gaugebook .detail-actions > .primary-button { flex: 1 0 100%; }
+  .gaugebook .detail-actions > .secondary-button { flex: 1 1 auto; padding: 0 var(--space-1); }
+  .gaugebook .savebar .primary-button { width: 100%; }
 }
-@media (max-width: 650px) {
-  .gaugebook {
-    & .gauge-toolbar-actions { margin-left: 0; }
-    & .layout, & .fields { grid-template-columns: minmax(0,1fr); }
-    & .compare { grid-template-columns: repeat(2, minmax(0,1fr)); }
-    & .field :is(input, select, textarea) { font-size: 16px; }
-  }
+@media (max-width: 480px) {
+  .gaugebook .fields { grid-template-columns: minmax(0, 1fr); }
+  /* 길이와 코·단수는 짝으로 재므로 좁은 화면에서도 두 칸으로 둔다. */
+  .gaugebook .measurement .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gaugebook .measurement .fields > .field:not(:nth-last-child(-n+4)) { grid-column: 1 / -1; }
 }

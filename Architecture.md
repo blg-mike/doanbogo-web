@@ -101,4 +101,4 @@ React·TypeScript·Vite·PDF.js·IndexedDB 기반이다. `App.tsx`는 시작·�
 - 7개 locale와 기기 언어 설정은 재마운트 없이 변경하며 사용자 입력을 보존한다.
 - 웹 main push는 기존 GitHub Pages workflow를 유지한다. Cloudflare Pages는 연결 후 `main`을 운영 배포하고, `npm run build:deploy` 산출물 `site/`를 사용한다. 홈 `/`, 앱 `/app/`, HashRouter 경로 `/app/#/...`다. `site/_headers`는 HTML·서비스워커 재검증과 해시 자산 장기 캐시를 지정한다. 빌드·브라우저·실기 확인은 각각 구분한다.
 
-게이지북은 보고서 다음 웹 메뉴인 `#/gaugebook`에서 보고서와 같은 앱 셸과 목록 스타일을 사용한다. 스와치와 사진은 브라우저 IndexedDB의 `knitpeek-gaugebook` 데이터베이스에 저장된다.
+게이지북은 보고서 다음 웹 메뉴인 `#/gaugebook`에서 보고서와 같은 앱 셸과 목록 스타일을 사용한다. 스와치와 사진은 브라우저 IndexedDB의 `knitpeek-gaugebook` 데이터베이스에 저장된다. 바늘 크기·종류는 자유 입력 문자열이며 숫자만 있는 크기에는 표시할 때 mm를 붙인다. 세탁 후 측정 추가는 직전 측정의 코수·단수만 이어받는다. 뜨개 조직은 더 이상 입력·표시하지 않지만 기존 기록의 `pattern` 값은 지우지 않는다.
