@@ -168,3 +168,29 @@ export function isEditableTarget(target: EventTarget | null) {
   if (!element || typeof element.closest !== 'function') return false
   return Boolean(element.isContentEditable || element.closest('input, textarea, select, button, [contenteditable="true"], [role="dialog"], [role="toolbar"]'))
 }
+
+// 손가락을 떼는 순간까지 움직이면 브라우저가 관성 이동으로 보고, 다음 첫 탭을 관성을 멈추는 데 써서 클릭을 보내지 않는다.
+// 도안은 앱이 직접 움직이므로 끌기를 여기서 소비한다. 8px까지는 탭의 손떨림으로 보고 브라우저에 맡긴다.
+export function suppressTouchFling(area: EventTarget) {
+  let start: { x: number; y: number } | null = null
+  let dragging = false
+  const onTouchStart = (event: Event) => {
+    const { target, touches } = event as TouchEvent
+    if (touches.length > 1) return
+    const native = (target as Element).closest('input, textarea, select, [contenteditable="true"], .note-display')
+    start = native ? null : { x: touches[0].clientX, y: touches[0].clientY }
+    dragging = false
+  }
+  const onTouchMove = (event: Event) => {
+    if (!start) return
+    const { touches } = event as TouchEvent
+    dragging ||= touches.length > 1 || Math.hypot(touches[0].clientX - start.x, touches[0].clientY - start.y) > 8
+    if (dragging && event.cancelable) event.preventDefault()
+  }
+  area.addEventListener('touchstart', onTouchStart, { passive: true })
+  area.addEventListener('touchmove', onTouchMove, { passive: false })
+  return () => {
+    area.removeEventListener('touchstart', onTouchStart)
+    area.removeEventListener('touchmove', onTouchMove)
+  }
+}

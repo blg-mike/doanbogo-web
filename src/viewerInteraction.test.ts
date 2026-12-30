@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { anchoredScrollOffset, canStartPaneGesture, classifyPageSwipe, classifyWheelInput, clientPointForPagePosition, isEditableTarget, isPageSwipePointer, isTypingTarget, isZoomFocusCurrent, MAX_ZOOM, MIN_ZOOM, nearestZoomLevel, pagePositionAtClientPoint, pinchPreviewTranslation, regionHighlightPointerAction, scrollOffsetForZoomFocus, stepZoomLevel, visiblePageCrop, visiblePageFocus, wheelActionForBurst, wheelZoom, ZOOM_LEVELS, ZOOM_STEP } from './viewerInteraction'
+import { anchoredScrollOffset, canStartPaneGesture, classifyPageSwipe, classifyWheelInput, clientPointForPagePosition, isEditableTarget, isPageSwipePointer, isTypingTarget, isZoomFocusCurrent, MAX_ZOOM, MIN_ZOOM, nearestZoomLevel, pagePositionAtClientPoint, pinchPreviewTranslation, regionHighlightPointerAction, scrollOffsetForZoomFocus, stepZoomLevel, suppressTouchFling, visiblePageCrop, visiblePageFocus, wheelActionForBurst, wheelZoom, ZOOM_LEVELS, ZOOM_STEP } from './viewerInteraction'
 
 describe('PDF viewer input helpers', () => {
   it('selects a region on first contact and allows a later drag to move it with either selection tool', () => {
@@ -219,5 +219,40 @@ describe('tool shortcuts and page swipe pointers', () => {
     expect(isTypingTarget(target(false, true))).toBe(true)
     expect(isTypingTarget(target(false))).toBe(false)
     expect(isTypingTarget(null)).toBe(false)
+  })
+})
+
+describe('suppressTouchFling', () => {
+  function gesture(points: [number, number][], nativeTarget = false) {
+    const area = new EventTarget()
+    const stop = suppressTouchFling(area)
+    const send = (type: string, x: number, y: number) => {
+      const event = Object.assign(new Event(type, { cancelable: true }), { touches: [{ clientX: x, clientY: y }] })
+      Object.defineProperty(event, 'target', { value: { closest: () => nativeTarget ? {} : null } })
+      area.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    const [start, ...moves] = points
+    return { started: send('touchstart', ...start), moved: moves.map((point) => send('touchmove', ...point)), send, stop }
+  }
+
+  it('consumes a drag so the browser cannot fling and swallow the next tap', () => {
+    expect(gesture([[100, 100], [100, 112], [100, 160], [100, 101]]).moved).toEqual([true, true, true])
+  })
+
+  it('leaves taps with a little finger jitter to the browser', () => {
+    const tap = gesture([[100, 100], [104, 103]])
+    expect(tap.started).toBe(false)
+    expect(tap.moved).toEqual([false])
+  })
+
+  it('leaves text fields, sliders and scrolling notes to the browser', () => {
+    expect(gesture([[100, 100], [100, 160]], true).moved).toEqual([false])
+  })
+
+  it('stops listening when cleaned up', () => {
+    const { send, stop } = gesture([[100, 100]])
+    stop()
+    expect(send('touchmove', 100, 160)).toBe(false)
   })
 })

@@ -18,7 +18,7 @@ import { imagePageStrokeScale, rotatedPageSize } from './pageGeometry'
 import { isImagePage } from './photoDocument'
 import { annotationSelectionBounds, clampAnnotationDelta, selectAnnotationsInRect, translateAnnotations, type AnnotationDelta, type AnnotationRect } from './annotationSelection'
 import { displayRectToPageRect, focusBandHeightRatio, focusDimOpacity, focusRowSpacing, guideGeometryForRotation, pageRectToDisplayRect } from './focusGeometry'
-import { canStartPaneGesture, clientPointForPagePosition, classifyPageSwipe, classifyWheelInput, isEditableTarget, isPageSwipePointer, isZoomFocusCurrent, MAX_ZOOM, MIN_ZOOM, nearestZoomLevel, PAGE_SWIPE_MAX_DURATION, pagePositionAtClientPoint, pinchPreviewTranslation, regionHighlightPointerAction, scrollOffsetForZoomFocus, visiblePageCrop, visiblePageFocus, wheelActionForBurst, wheelZoom, type WheelInput, type ZoomFocus } from './viewerInteraction'
+import { canStartPaneGesture, clientPointForPagePosition, classifyPageSwipe, classifyWheelInput, isEditableTarget, isPageSwipePointer, isZoomFocusCurrent, MAX_ZOOM, MIN_ZOOM, nearestZoomLevel, PAGE_SWIPE_MAX_DURATION, pagePositionAtClientPoint, pinchPreviewTranslation, regionHighlightPointerAction, scrollOffsetForZoomFocus, suppressTouchFling, visiblePageCrop, visiblePageFocus, wheelActionForBurst, wheelZoom, type WheelInput, type ZoomFocus } from './viewerInteraction'
 import { useDismissiblePopover } from './useDismissiblePopover'
 import { acquireThumbnailCache, getViewerResourcePolicy, MAX_PDF_CANVAS_PIXELS, pdfRasterScale, releaseCanvasWhenSettled, viewerCanvasMemory } from './pdfRenderResources'
 import { pdfPageRenderQueue } from './pdfPageRenderQueue'
@@ -672,6 +672,8 @@ export function PdfPage({ pdf, page, paneId, pane, paneGestureOwnerRef, pageSwip
       observer.disconnect()
     }
   }, [])
+
+  useEffect(() => scrollRef.current ? suppressTouchFling(scrollRef.current) : undefined, [])
 
   useLayoutEffect(() => {
     cancelDetailRender()
