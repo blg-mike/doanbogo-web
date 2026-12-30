@@ -1,12 +1,13 @@
 import { useEffect, useRef } from 'react'
 import AppNavigation from './AppNavigation'
 import { mountGaugebook } from './gaugebook.js'
+import { listHomeProjects } from './storage'
 import './Gaugebook.css'
 
 export default function GaugebookPage() {
   const root = useRef<HTMLElement>(null)
   useEffect(() => {
-    if (root.current) return mountGaugebook(root.current)
+    if (root.current) return mountGaugebook(root.current, listHomeProjects)
   }, [])
 
   return <div className="workspace-app-frame reports-page">

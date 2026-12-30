@@ -67,6 +67,18 @@
 .gaugebook .result { padding: var(--space-3) var(--space-4); border-radius: var(--control-radius); background: var(--color-primary-soft); font-size: var(--font-control); }
 .gaugebook .result small { color: var(--color-text-secondary); font-size: var(--font-meta); }
 .gaugebook .result strong { font-size: var(--font-title); font-weight: 700; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.gaugebook .result p { margin-top: var(--space-2); color: var(--color-text-secondary); font-size: var(--font-description); word-break: keep-all; }
+.gaugebook .usage .field:has(select) { grid-column: 1 / -1; }
+.gaugebook .usage table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.gaugebook .usage :is(th, td) { padding: var(--space-2) 0 var(--space-2) var(--space-2); font-size: var(--font-control); text-align: right; vertical-align: top; }
+.gaugebook .usage :is(th, td):first-child { padding-left: 0; text-align: left; }
+.gaugebook .usage thead th { color: var(--color-text-secondary); font-size: var(--font-meta); font-weight: 500; white-space: nowrap; }
+.gaugebook .usage tbody th { font-weight: 500; }
+.gaugebook .usage :is(tbody, tfoot) tr { border-top: 1px solid var(--color-divider); }
+.gaugebook .usage tfoot :is(th, td) { font-weight: 700; }
+.gaugebook .usage td small { display: block; }
+.gaugebook .usage td.short { color: var(--color-danger); font-weight: 700; }
+.gaugebook .usage-error { color: var(--color-danger); }
 .gaugebook .photo-open { display: block; padding: 0; border: 0; border-radius: var(--badge-radius); overflow: hidden; background: transparent; cursor: pointer; }
 .gaugebook .photoStrip { align-items: flex-start; gap: var(--space-3); }
 .gaugebook .photoStrip:empty { display: none; }
@@ -105,6 +117,6 @@
 @media (max-width: 480px) {
   .gaugebook .fields { grid-template-columns: minmax(0, 1fr); }
   /* 길이와 코·단수는 짝으로 재므로 좁은 화면에서도 두 칸으로 둔다. */
-  .gaugebook .measurement .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gaugebook :is(.measurement, .usage) .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gaugebook .measurement .fields > .field:not(:nth-last-child(-n+4)) { grid-column: 1 / -1; }
 }

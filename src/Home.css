@@ -173,6 +173,7 @@
 .project-detail-edit > p { color: var(--color-danger); }
 .project-actions .primary, .project-detail-edit .detail-save-button { border-color: var(--color-primary); color: var(--color-primary-text); background: var(--color-primary); }
 .project-report-section .home-section-heading h2 { font-weight: 700; }
+.report-list .project-yarn-card { grid-template-columns: minmax(0, 1fr); font-variant-numeric: tabular-nums; }
 .workspace-app-frame .notice-undo { border-radius: 10px; color: var(--color-secondary); background: var(--color-secondary-soft); }
 @media (hover: hover) and (pointer: fine) {
   .project-actions .primary:hover:not(:disabled), .project-detail-edit .detail-save-button:hover:not(:disabled) { color: var(--color-primary-text); background: var(--color-primary-hover); }

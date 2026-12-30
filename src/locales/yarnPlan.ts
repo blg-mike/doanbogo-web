@@ -1,0 +1,76 @@
+import type { LocaleKey } from './ko'
+
+/** 프로젝트 상세에 보이는 게이지북 실 계산 문구. 한국어 원문은 ko.ts에 합친다. */
+export const yarnPlanKo = {
+  '필요한 실': '필요한 실',
+  '연결된 실 계산을 불러오지 못했습니다.': '연결된 실 계산을 불러오지 못했습니다.',
+  '실 {number}': '실 {number}',
+  '계산할 값이 부족해요': '계산할 값이 부족해요',
+  '필요 {grams}g': '필요 {grams}g',
+  '{grams}g 부족': '{grams}g 부족',
+  '보유량 충분': '보유량 충분',
+  '게이지북에서 보기': '게이지북에서 보기',
+} as const
+
+export const yarnPlanTranslations: Record<'en' | 'ja' | 'de' | 'da' | 'nb' | 'fi', Partial<Record<LocaleKey, string>>> = {
+  en: {
+    '필요한 실': 'Yarn needed',
+    '연결된 실 계산을 불러오지 못했습니다.': 'Could not load the linked yarn estimate.',
+    '실 {number}': 'Yarn {number}',
+    '계산할 값이 부족해요': 'Not enough data to calculate',
+    '필요 {grams}g': '{grams} g needed',
+    '{grams}g 부족': '{grams} g short',
+    '보유량 충분': 'Enough in stock',
+    '게이지북에서 보기': 'View in Gaugebook',
+  },
+  ja: {
+    '필요한 실': '必要な糸',
+    '연결된 실 계산을 불러오지 못했습니다.': '連携した糸の計算を読み込めませんでした。',
+    '실 {number}': '糸 {number}',
+    '계산할 값이 부족해요': '計算に必要な値が足りません',
+    '필요 {grams}g': '必要量 {grams}g',
+    '{grams}g 부족': '{grams}g不足',
+    '보유량 충분': '手持ちで足ります',
+    '게이지북에서 보기': 'ゲージブックで見る',
+  },
+  de: {
+    '필요한 실': 'Benötigtes Garn',
+    '연결된 실 계산을 불러오지 못했습니다.': 'Die verknüpfte Garnberechnung konnte nicht geladen werden.',
+    '실 {number}': 'Garn {number}',
+    '계산할 값이 부족해요': 'Nicht genug Angaben für die Berechnung',
+    '필요 {grams}g': '{grams} g benötigt',
+    '{grams}g 부족': '{grams} g fehlen',
+    '보유량 충분': 'Vorrat reicht',
+    '게이지북에서 보기': 'Im Maschenprobenbuch ansehen',
+  },
+  da: {
+    '필요한 실': 'Nødvendigt garn',
+    '연결된 실 계산을 불러오지 못했습니다.': 'Den tilknyttede garnberegning kunne ikke indlæses.',
+    '실 {number}': 'Garn {number}',
+    '계산할 값이 부족해요': 'Der mangler oplysninger til beregningen',
+    '필요 {grams}g': '{grams} g nødvendigt',
+    '{grams}g 부족': '{grams} g mangler',
+    '보유량 충분': 'Du har nok',
+    '게이지북에서 보기': 'Vis i strikkefasthedsbogen',
+  },
+  nb: {
+    '필요한 실': 'Garn som trengs',
+    '연결된 실 계산을 불러오지 못했습니다.': 'Kunne ikke laste inn den tilknyttede garnberegningen.',
+    '실 {number}': 'Garn {number}',
+    '계산할 값이 부족해요': 'Mangler opplysninger til beregningen',
+    '필요 {grams}g': '{grams} g trengs',
+    '{grams}g 부족': '{grams} g mangler',
+    '보유량 충분': 'Du har nok',
+    '게이지북에서 보기': 'Vis i strikkefasthetsboken',
+  },
+  fi: {
+    '필요한 실': 'Tarvittava lanka',
+    '연결된 실 계산을 불러오지 못했습니다.': 'Liitettyä lankalaskelmaa ei voitu ladata.',
+    '실 {number}': 'Lanka {number}',
+    '계산할 값이 부족해요': 'Laskentaan tarvittavia tietoja puuttuu',
+    '필요 {grams}g': 'Tarvitaan {grams} g',
+    '{grams}g 부족': '{grams} g puuttuu',
+    '보유량 충분': 'Lankaa on riittävästi',
+    '게이지북에서 보기': 'Näytä tiheyskirjassa',
+  },
+}
