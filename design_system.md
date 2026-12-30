@@ -34,7 +34,7 @@ Pretendard 400·600·700을 `assets/fonts/PretendardVariable.woff2`에서 로컬
 | 숫자 강조 `--font-display` | 32px / 700. 작업시간 총계처럼 한 화면의 대표 수치 |
 | 화면 제목 `--font-title` | 24px / 700. 페이지 h1, 보고서 제목 |
 | 섹션·대화상자 제목 `--font-section` | 18px / 700. 페이지 h2, 모달·작업 기록 제목 |
-| 항목명 `--font-label` | 16px / 600. 카드·목록 제목, h3, Viewer 문서 제목 |
+| 항목명 `--font-label` | 16px / 600. 카드·목록 제목, h3, Viewer 문서 제목, 게이지북 결과 상자의 게이지·섬유 혼용률 값 |
 | 본문·입력 `--font-body` | 16px / 400. 입력·선택·긴 본문 |
 | 조작·라벨 `--font-control` | 14px / 600. 버튼·탭·내비게이션·필드 라벨 |
 | 보조 설명 `--font-description` | 14px / 400. 화면 소개·빈 상태 설명 |

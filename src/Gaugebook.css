@@ -71,7 +71,7 @@
 .gaugebook summary { min-height: var(--control-height); align-content: center; color: var(--color-text-secondary); font-size: var(--font-control); font-weight: 500; cursor: pointer; }
 .gaugebook .result { padding: var(--space-3) var(--space-4); border-radius: var(--control-radius); background: var(--color-primary-soft); font-size: var(--font-control); }
 .gaugebook .result small { color: var(--color-text-secondary); font-size: var(--font-meta); }
-.gaugebook .result strong { font-size: var(--font-title); font-weight: 700; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.gaugebook .result strong { font-size: var(--font-label); font-weight: 600; line-height: 1.5; font-variant-numeric: tabular-nums; }
 .gaugebook .result p { margin-top: var(--space-2); color: var(--color-text-secondary); font-size: var(--font-description); word-break: keep-all; }
 .gaugebook .usage .result p { font-size: var(--font-meta); }
 .gaugebook .result p strong { color: var(--color-text); font-size: inherit; font-weight: 600; line-height: inherit; }
