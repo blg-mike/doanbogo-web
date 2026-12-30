@@ -18,6 +18,8 @@ const languages={
   held:"- The yarns are held together. I knitted all of the yarns above as one strand. It is not colorwork.",
   colorwork:"- It is colorwork. I changed between the yarns above from stitch to stitch.",
   heavier:(swatch,total)=>`- The finished swatch weighs ${swatch} g but the yarns used add up to only ${total} g. I may have weighed something wrong.`,
+  roughYarn:"Yarn",roughJoin:"; ",
+  rough:ranges=>`- The yarn weights may have been measured in whole grams. Then the amount really used in the swatch is between: ${ranges}. In the first line of "Points to check", say for each yarn from how many to how many grams the weight needed could vary because of this. For yarns held together, use the error of the yarn with the greatest swatch weight. Add that weighing again to 0.1 g makes it accurate.`,
   margin:n=>`- Extra allowance: ${n}%`,
   body:`[Before you start]
 - Find my size in the pattern and first check which number in each list of numbers belongs to it.
@@ -78,6 +80,8 @@ Answer in simple English.`,
   held:"- 引き揃えです。上の糸をすべて一緒に持って1目ずつ編みました。配色編みではありません。",
   colorwork:"- 配色編みです。上の糸を目ごとに替えながら編みました。",
   heavier:(swatch,total)=>`- 完成したスワッチは${swatch}gですが、使った糸は合計${total}gです。重さを量り間違えたかもしれません。`,
+  roughYarn:"糸",roughJoin:"、",
+  rough:ranges=>`- 糸の重さは1g単位で量った値かもしれません。その場合、スワッチに実際に使った量は${ranges}の間です。「確認すること」の1行目に、この誤差で必要な重さが糸ごとに何gから何gまで変わりうるかを書いてください。引き揃えの場合は、スワッチに使った重さが一番大きい糸の誤差で計算してください。0.1g単位で量り直すと正確になることも書いてください。`,
   margin:n=>`- 余裕分: ${n}%`,
   body:`[始める前に]
 - 編み図から私のサイズを探し、並んだ数字の何番目を読むのかを最初に確認してください。
@@ -138,6 +142,8 @@ Answer in simple English.`,
   held:"- Die Garne werden zusammen gehalten. Ich habe alle oben genannten Garne gemeinsam als einen Faden verarbeitet. Es ist kein Farbmuster.",
   colorwork:"- Es ist ein Farbmuster. Ich habe zwischen den oben genannten Garnen Masche für Masche gewechselt.",
   heavier:(swatch,total)=>`- Die fertige Maschenprobe wiegt ${swatch} g, das verbrauchte Garn aber zusammen nur ${total} g. Vielleicht habe ich falsch gewogen.`,
+  roughYarn:"Garn",roughJoin:"; ",
+  rough:ranges=>`- Die Garngewichte sind vielleicht nur auf ganze Gramm gewogen. Dann liegt der tatsächliche Verbrauch der Maschenprobe hier: ${ranges}. Nenne in der ersten Zeile von „Zu prüfen“ für jedes Garn, von wie viel bis wie viel Gramm der Bedarf dadurch schwanken kann. Nimm bei zusammen gehaltenen Garnen den Fehler des Garns mit dem größten Gewicht in der Maschenprobe. Schreibe dazu, dass Wiegen auf 0,1 g das Ergebnis genau macht.`,
   margin:n=>`- Reserve: ${n} %`,
   body:`[Bevor du anfängst]
 - Suche meine Größe in der Anleitung und prüfe zuerst, die wievielte Zahl in den Zahlenreihen dazu gehört.
@@ -198,6 +204,8 @@ Antworte in einfachem Deutsch.`,
   held:"- Garnerne holdes sammen. Jeg strikkede alle garnerne ovenfor som én tråd. Det er ikke farvestrik.",
   colorwork:"- Det er farvestrik. Jeg skiftede mellem garnerne ovenfor fra maske til maske.",
   heavier:(swatch,total)=>`- Den færdige prøve vejer ${swatch} g, men det brugte garn vejer kun ${total} g i alt. Jeg har måske vejet forkert.`,
+  roughYarn:"Garn",roughJoin:"; ",
+  rough:ranges=>`- Garnet er måske kun vejet i hele gram. Så ligger det faktiske forbrug i prøven her: ${ranges}. Skriv i første linje af "Tjek dette", fra hvor mange til hvor mange gram behovet for hvert garn kan svinge på grund af det. For garner, der holdes sammen, bruges fejlen for garnet med den største vægt i prøven. Tilføj, at resultatet bliver præcist, hvis jeg vejer igen med 0,1 g nøjagtighed.`,
   margin:n=>`- Ekstra: ${n} %`,
   body:`[Før du går i gang]
 - Find min størrelse i opskriften, og tjek først, hvilket tal i talrækkerne der hører til den.
@@ -258,6 +266,8 @@ Svar på enkelt dansk.`,
   held:"- Garnene holdes sammen. Jeg strikket alle garnene over som én tråd. Det er ikke fargestrikk.",
   colorwork:"- Det er fargestrikk. Jeg byttet mellom garnene over fra maske til maske.",
   heavier:(swatch,total)=>`- Den ferdige prøvelappen veier ${swatch} g, men garnet som er brukt, veier bare ${total} g til sammen. Jeg kan ha veid feil.`,
+  roughYarn:"Garn",roughJoin:"; ",
+  rough:ranges=>`- Garnet er kanskje bare veid i hele gram. Da ligger det faktiske forbruket i prøvelappen her: ${ranges}. Skriv i første linje av "Sjekk dette" fra hvor mange til hvor mange gram behovet for hvert garn kan variere på grunn av det. For garn som holdes sammen, brukes feilen for garnet med størst vekt i prøvelappen. Legg til at resultatet blir presist hvis jeg veier på nytt med 0,1 g nøyaktighet.`,
   margin:n=>`- Ekstra: ${n} %`,
   body:`[Før du begynner]
 - Finn størrelsen min i oppskriften, og sjekk først hvilket tall i tallrekkene som hører til den.
@@ -318,6 +328,8 @@ Svar på enkelt norsk (bokmål).`,
   held:"- Langat neulotaan yhdessä. Neuloin kaikki yllä olevat langat yhtenä lankana. Kyseessä ei ole kirjoneule.",
   colorwork:"- Kyseessä on kirjoneule. Vaihdoin yllä olevia lankoja silmukoittain.",
   heavier:(swatch,total)=>`- Valmis tilkku painaa ${swatch} g, mutta käytetyt langat painavat yhteensä vain ${total} g. Olen ehkä punninnut väärin.`,
+  roughYarn:"Lanka",roughJoin:"; ",
+  rough:ranges=>`- Lankojen painot on ehkä punnittu vain kokonaisina grammoina. Silloin tilkkuun todella kulunut määrä on tällä välillä: ${ranges}. Kerro kohdan "Tarkista" ensimmäisellä rivillä jokaisesta langasta, mistä mihin grammamäärään tarve voi tämän takia vaihdella. Käytä yhdessä neulottavissa langoissa sen langan virhettä, jonka paino tilkussa on suurin. Lisää, että punnitus 0,1 g:n tarkkuudella tekee tuloksesta tarkan.`,
   margin:n=>`- Varaa: ${n} %`,
   body:`[Ennen kuin aloitat]
 - Etsi kokoni ohjeesta ja tarkista ensin, monesko luku lukusarjoista kuuluu siihen.
@@ -375,6 +387,7 @@ export function localizedPrompt(locale,values){
   ...values.yarns.map(y=>l.yarn({...y,name:y.name?` (${y.name})`:""},u)),
   ...(values.yarns.length>1?[values.colorwork?l.colorwork:l.held]:[]),
   ...(values.heavier?[l.heavier(values.heavier.swatch,values.heavier.total)]:[]),
+  ...(values.rough.length?[l.rough(values.rough.map(y=>`${l.roughYarn} ${y.number}: ${y.low}–${y.high} g`).join(l.roughJoin))]:[]),
   l.margin(values.margin),
  ].join("\n")+"\n\n"+l.body;
 }

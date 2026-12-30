@@ -109,6 +109,11 @@ export function yarnPlan(record,plan){
 // 함께 잡고 뜬 실은 가닥마다 같은 길이를 쓰고, 말린 스와치는 쓴 실보다 무거울 수 없다. 어긋나면 무게를 잘못 잰 것이다.
 // 뜨개실은 보통 1g에 1~20m다. 0을 하나 더 적거나 무게와 길이를 바꿔 적은 라벨은 이 범위를 크게 벗어난다.
 export const labelDoubt=yarn=>{const length=yarnLength(yarn,1);return length!==null&&(length>50||length<=.1)?length:null;};
+// 작업 전후를 1g 단위로 재면 차이는 최대 1g씩 많거나 적을 수 있다. 쓴 실이 20g을 넘으면 5%보다 작아 알리지 않는다.
+export const roughWeights=record=>record.yarns.flatMap(({usage={}},i)=>{
+ const used=usedWeight(usage);
+ return used!==null&&used<=20&&[usage.before,usage.after].every(v=>/^\d+$/.test(trimmed(v)))?[{index:i,low:used-1,high:used+1}]:[];
+});
 export function weighingDoubts(record){
  const used=record.yarns.map(y=>usedWeight(y.usage)),swatch=amount(record.usage?.washed)||amount(record.usage?.unwashed)||0;
  const lengths=record.mode==="합사"&&record.yarns.length>1?record.yarns.map((y,i)=>yarnLength(y,used[i])/(Number(y.strands)||1)):[];
@@ -119,7 +124,7 @@ const COLORWORK=/배색|colou?r ?work|fair ?isle|intarsia|stranded|配色|編み
 export function yarnPrompt(record,{size="",change="",stitch="",margin="10",have=[],locale="ko"}={}){
  const known=(n,unit)=>amount(n)?trimmed(n)+unit:"모름",swatch=swatchSize(record),m=gaugeMeasurement(record.measurements),held=record.mode==="합사";
  const per10=(count,length)=>amount(count)&&amount(length)?Number((count/length*10).toFixed(1)):"";
- const doubts=weighingDoubts(record);
+ const doubts=weighingDoubts(record),rough=roughWeights(record).map(({index,low,high})=>({number:index+1,low,high}));
  if(promptLanguages.includes(locale)){
   const value=n=>amount(n)?trimmed(n):null;
   return localizedPrompt(locale,{size:trimmed(size),change:trimmed(change),stitch:trimmed(stitch),
@@ -130,7 +135,7 @@ export function yarnPrompt(record,{size="",change="",stitch="",margin="10",have=
     const used=usedWeight(y.usage),stock=amount(have[i]);
     return {number:i+1,name:trimmed(y.name),used:used===null?null:value(Number(used.toFixed(3))),plies:used!==null&&held&&Number(y.strands)>1?y.strands:null,label:product(y.labelGrams,y.labelMeters)?`${y.labelGrams} g / ${y.labelMeters} m`:null,have:stock===null?null:String(stock)};
    }),
-   colorwork:COLORWORK.test(stitch),heavier:doubts.heavier&&{swatch:Number(doubts.heavier.swatch.toFixed(1)),total:Number(doubts.heavier.total.toFixed(1))},margin:amount(margin)??0});
+   colorwork:COLORWORK.test(stitch),heavier:doubts.heavier&&{swatch:Number(doubts.heavier.swatch.toFixed(1)),total:Number(doubts.heavier.total.toFixed(1))},rough,margin:amount(margin)??0});
  }
  const yarnLines=record.yarns.map((y,i)=>{
   const used=usedWeight(y.usage),stock=amount(have[i]);
@@ -144,7 +149,7 @@ export function yarnPrompt(record,{size="",change="",stitch="",margin="10",have=
 - 내 스와치 무늬: ${trimmed(stitch)||"모름"}
 - 내 스와치 전체: ${known(swatch.stitches,"코")} × ${known(swatch.rows,"단")}, 가로 ${known(swatch.width,"cm")} × 세로 ${known(swatch.height,"cm")}${record.usage?.measured?" (측정 기록에서 가져온 값이라 스와치의 일부일 수 있음)":""}
 - 내 게이지(10×10cm, ${!m||m.stage==="미지정"?"측정 상태 모름":m.stage==="사용자 지정"?trimmed(m.custom)||m.stage:m.stage}): ${known(per10(m?.stitches,m?.width),"코")} × ${known(per10(m?.rows,m?.height),"단")}
-${yarnLines.join("\n")}${record.yarns.length>1?COLORWORK.test(stitch)?"\n- 배색이야. 위의 실을 코마다 바꿔 가며 떴어.":"\n- 합사야. 위의 실을 모두 함께 잡고 한 코로 떴어. 배색이 아니야.":""}${doubts.heavier?`\n- 완성 스와치 무게는 ${Number(doubts.heavier.swatch.toFixed(1))}g인데 쓴 실은 모두 ${Number(doubts.heavier.total.toFixed(1))}g이야. 무게를 잘못 쟀을 수 있어.`:""}
+${yarnLines.join("\n")}${record.yarns.length>1?COLORWORK.test(stitch)?"\n- 배색이야. 위의 실을 코마다 바꿔 가며 떴어.":"\n- 합사야. 위의 실을 모두 함께 잡고 한 코로 떴어. 배색이 아니야.":""}${doubts.heavier?`\n- 완성 스와치 무게는 ${Number(doubts.heavier.swatch.toFixed(1))}g인데 쓴 실은 모두 ${Number(doubts.heavier.total.toFixed(1))}g이야. 무게를 잘못 쟀을 수 있어.`:""}${rough.length?`\n- 실 무게는 1g 단위로 잰 값일 수 있어. 그러면 스와치에 실제로 쓴 양은 ${rough.map(y=>`실 ${y.number} ${y.low}~${y.high}g`).join(", ")} 사이야. ‘확인할 점’ 첫 줄에, 이 오차 때문에 필요한 무게가 실마다 몇 g에서 몇 g까지 달라질 수 있는지 적어 줘. 합사는 스와치에 쓴 무게가 가장 큰 실의 오차로 계산해. 0.1g 단위로 다시 재면 정확해진다는 말도 붙여 줘.`:""}
 - 여유분: ${amount(margin)??0}%
 
 [시작하기 전에]
@@ -316,8 +321,10 @@ export function mountGaugebook(root, listProjects) {
    return length===null?"":`<p class="usage-error">${say("라벨대로면 1g에 {n}m입니다. 뜨개실은 보통 1g에 1~20m이니, 라벨 무게와 길이를 다시 확인해 주세요.",{n:length.toLocaleString(getLocale(),{maximumFractionDigits:2})})}</p>`;
   }
   function usageNotes(r){
-   const size=swatchSize(r),m=gaugeMeasurement(r.measurements),{lengths,heavier}=weighingDoubts(r),n=v=>count(Number(v.toFixed(1)));
-   return r.yarns.map((y,i)=>labelDoubt(y)===null?"":`<p><strong>${esc(yarnTitle(y,i))}</strong></p>${labelNote(y)}`).join("")+(lengths?`<p><strong>${say("함께 뜬 실은 쓴 길이가 같아야 하는데 {lengths}로 다릅니다. 0.1g 단위로 다시 재 보세요.",{lengths:esc(lengths.map((v,i)=>yarnTitle(r.yarns[i],i)+" "+say("{n}m",{n:n(v)})).join(", "))})}</strong></p>`:"")+
+   const size=swatchSize(r),m=gaugeMeasurement(r.measurements),rough=roughWeights(r),{lengths,heavier}=weighingDoubts(r),n=v=>count(Number(v.toFixed(1)));
+   return r.yarns.map((y,i)=>labelDoubt(y)===null?"":`<p><strong>${esc(yarnTitle(y,i))}</strong></p>${labelNote(y)}`).join("")+
+    (rough.length?`<p><strong>${say("1g 단위 저울로 쟀다면 실제로 쓴 양은 {ranges}일 수 있습니다. 필요한 실도 그만큼 많거나 적게 나옵니다. 0.1g 단위로 다시 재면 훨씬 정확해집니다.",{ranges:esc(rough.map(({index,low,high})=>yarnTitle(r.yarns[index],index)+" "+say("{n}g",{n:`${low}~${high}`})).join(", "))})}</strong></p>`:"")+
+    (lengths?`<p><strong>${say("함께 뜬 실은 쓴 길이가 같아야 하는데 {lengths}로 다릅니다. 0.1g 단위로 다시 재 보세요.",{lengths:esc(lengths.map((v,i)=>yarnTitle(r.yarns[i],i)+" "+say("{n}m",{n:n(v)})).join(", "))})}</strong></p>`:"")+
     (heavier?`<p><strong>${say("완성 스와치({swatch}g)가 쓴 실({total}g)보다 무겁습니다. 무게를 다시 확인하세요.",{swatch:n(heavier.swatch),total:n(heavier.total)})}</strong></p>`:"")+
     (r.usage?.measured?`<p><strong>${say("측정 기록을 스와치 전체 크기로 보고 계산했습니다. 일부만 쟀다면 너무 많게 나옵니다.")}</strong></p>`:"")+
     (!product(size.stitches,size.rows)&&product(size.width,size.height)&&!isDry(m)?`<p><strong>${m.stage==="미지정"?say("완전히 말린 측정 기록이 없어 상태를 적지 않은 게이지로 계산했습니다. 말린 뒤 재면 달라질 수 있습니다."):say("완전히 말린 측정 기록이 없어 ‘{state}’ 게이지로 계산했습니다. 말린 뒤 재면 달라질 수 있습니다.",{state:esc(stateName(m))})}</strong></p>`:"");

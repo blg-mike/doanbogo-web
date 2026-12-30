@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
-import { fiberBlend, labelDoubt, listProjectPlans, localeCurrency, money, needleSize, pickUpText, swatchSize, usageError, washedMeasurement, weighingDoubts, withUsage, yarnCost, yarnLength, yarnPlan, yarnPrompt, yarnUsage } from './gaugebook.js'
+import { fiberBlend, labelDoubt, listProjectPlans, localeCurrency, money, needleSize, pickUpText, roughWeights, swatchSize, usageError, washedMeasurement, weighingDoubts, withUsage, yarnCost, yarnLength, yarnPlan, yarnPrompt, yarnUsage } from './gaugebook.js'
 
 describe('gaugebook needle size', () => {
   it('adds mm to plain numbers, including sizes saved before free text was allowed', () => {
@@ -185,6 +185,18 @@ describe('gaugebook AI prompt', () => {
     expect(labelDoubt({ labelGrams: '15', labelMeters: '1500' })).toBe(100)
     expect(labelDoubt({ labelGrams: '1500', labelMeters: '150' })).toBe(0.1)
     expect(labelDoubt({ labelGrams: '150' })).toBeNull()
+  })
+
+  it('tells how far off a whole-gram scale can be only when it matters', () => {
+    const weighed = (before: string, after: string) => ({ yarns: [{ usage: { before, after } }] })
+    expect(roughWeights(weighed('154', '150'))).toEqual([{ index: 0, low: 3, high: 5 }])
+    expect(roughWeights(weighed('14', '13'))).toEqual([{ index: 0, low: 0, high: 2 }])
+    expect(roughWeights(weighed('154.2', '150'))).toEqual([])
+    expect(roughWeights(weighed('100', '50'))).toEqual([])
+    expect(roughWeights(weighed('150', ''))).toEqual([])
+    expect(yarnPrompt(weighed('154', '150'))).toContain('실 1 3~5g')
+    expect(yarnPrompt(weighed('154', '150'), { locale: 'en' })).toContain('Yarn 1: 3–5 g')
+    expect(yarnPrompt(weighed('154.2', '150'))).not.toContain('1g 단위로 잰')
   })
 
   it('keeps saved prices in won and formats other currencies for the language', () => {
