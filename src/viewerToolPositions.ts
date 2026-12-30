@@ -1,6 +1,6 @@
 import type { ViewerPopupRect } from './viewerPopupResize'
 
-type ViewerTool = 'counterPanel' | 'timerBar'
+type ViewerTool = 'counterPanel' | 'timerBar' | 'miniBar'
 type PositionStore = Pick<Storage, 'getItem' | 'setItem'>
 type SavedPositions = Partial<Record<ViewerTool, ViewerToolPosition>>
 export type ViewerToolPosition = { leftRatio: number; topRatio: number }
@@ -32,6 +32,7 @@ function parse(raw: string | null): SavedPositions {
     return {
       ...(isPosition(saved.counterPanel) ? { counterPanel: saved.counterPanel } : {}),
       ...(isPosition(saved.timerBar) ? { timerBar: saved.timerBar } : {}),
+      ...(isPosition(saved.miniBar) ? { miniBar: saved.miniBar } : {}),
     }
   } catch {
     return {}

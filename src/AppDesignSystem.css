@@ -834,15 +834,41 @@
 .number-counter-panel .counter-popover-body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]), select, textarea) { color: var(--color-text); font-size: var(--tool-font-13); }
 
 .viewer-shell:not(.report-mode) .viewer-footer-control-row { color: var(--color-text-secondary); font-size: 13px; font-weight: 400; letter-spacing: -.2px; }
-.viewer-shell:not(.report-mode) .viewer-footer-work-counter-name { color: var(--color-text); font-size: 13px; font-weight: 500; letter-spacing: -.2px; }
+.viewer-shell:not(.report-mode) .viewer-footer-work-counter-name { padding-top: 2px; text-align: left; color: var(--color-text); font-size: 13px; font-weight: 500; letter-spacing: -.2px; }
 .viewer-shell:not(.report-mode) .viewer-footer-work-counter .viewer-mini-counter-row strong,
 .viewer-shell:not(.report-mode) .viewer-footer-work-counter .viewer-mini-counter-row-input,
 .viewer-shell:not(.report-mode) .viewer-footer-work-value { color: var(--color-text); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.viewer-shell:not(.report-mode) .viewer-footer-work-counter .viewer-mini-counter-row { column-gap: .5px; }
-.viewer-shell:not(.report-mode) .viewer-footer-work-counter .viewer-mini-counter-row small { color: var(--color-text-secondary); font-size: 12px; font-weight: 400; }
+.viewer-shell:not(.report-mode) .viewer-footer-work-counter .viewer-mini-counter-row { width: auto; min-width: 56px; flex: 0 0 auto; align-items: baseline; align-content: center; flex-wrap: wrap; column-gap: 2px; }
+.viewer-shell:not(.report-mode) .viewer-footer-work-counter .viewer-mini-counter-row strong { display: contents; }
+.viewer-shell:not(.report-mode) .viewer-footer-work-counter .viewer-mini-counter-row strong span { color: inherit; font-size: inherit; line-height: inherit; }
+.viewer-shell:not(.report-mode) .viewer-footer-work-value .counter-progress-words { color: var(--color-text-secondary); font-size: 13px; font-weight: 500; letter-spacing: -.2px; }
+.viewer-shell:not(.report-mode) .viewer-footer-work-value .counter-progress-words:first-child:not(:last-child) { margin-right: 2px; }
+.viewer-shell:not(.report-mode) .viewer-footer-work-value .counter-progress-words:last-child:not(:first-child) { margin-left: 1px; }
+/* 색점·이름·−·숫자·+를 한 가운데 줄에 맞춘다. */
+.viewer-shell:not(.report-mode) :is(.viewer-footer-work-counter, .viewer-footer-work-aux-counter) { gap: 4px; }
+.viewer-shell:not(.report-mode) .viewer-footer-work-stepper .viewer-mini-counter-step { display: grid; place-items: center; }
+.viewer-shell:not(.report-mode) .viewer-footer-work-value:first-child { padding-inline: 4px 10px; }
+/* 스크롤바가 보조 카운터만 위로 밀지 않게 숨기고, 넘치는 쪽 끝을 흐리게 알린다. */
+.viewer-shell:not(.report-mode) .viewer-footer-work-aux-list { scrollbar-width: none; }
+.viewer-shell:not(.report-mode) .viewer-footer-work-aux-list::-webkit-scrollbar { display: none; }
+@property --aux-fade-start { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --aux-fade-end { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes viewer-footer-aux-fade {
+  0% { --aux-fade-start: 0px; --aux-fade-end: 24px; }
+  10%, 90% { --aux-fade-start: 24px; --aux-fade-end: 24px; }
+  100% { --aux-fade-start: 24px; --aux-fade-end: 0px; }
+}
+@supports (animation-timeline: scroll(self inline)) {
+  .viewer-shell:not(.report-mode) .viewer-footer-work-aux-list {
+    mask-image: linear-gradient(to right, transparent, #000 var(--aux-fade-start), #000 calc(100% - var(--aux-fade-end)), transparent);
+    animation: viewer-footer-aux-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+.viewer-shell:not(.report-mode) .viewer-footer-work-counter .viewer-mini-counter-row small { color: var(--color-text-secondary); font-size: 13px; font-weight: 500; }
 .viewer-shell:not(.report-mode) .viewer-footer-control-row :is(.viewer-footer-zoom, .viewer-footer-page-count, .viewer-mobile-zoom-trigger) { color: var(--color-text-secondary); font-size: 13px; font-weight: 500; letter-spacing: -.2px; }
 .viewer-shell:not(.report-mode) .viewer-footer-work-stepper .viewer-mini-counter-step { border: 0; border-radius: 0; background: transparent; }
-.viewer-shell:not(.report-mode) :is(.viewer-footer-work-counter .viewer-mini-counter-row, .viewer-footer-work-value) { border: 0; border-radius: 0; background: var(--color-surface); box-shadow: none; }
+.viewer-shell:not(.report-mode) :is(.viewer-footer-work-counter .viewer-mini-counter-row, .viewer-footer-work-value) { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .viewer-shell:not(.report-mode) .viewer-footer-work-timer .viewer-work-timer { gap: 2px; }
 .viewer-shell:not(.report-mode) .viewer-footer-work-timer .viewer-work-timer-elapsed { width: 80px; min-width: 80px; height: 44px; flex: 0 0 80px; padding: 0 2px; color: var(--color-text-secondary); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .viewer-shell:not(.report-mode) .viewer-footer-work-timer .viewer-work-timer-toggle { width: 44px; min-width: 44px; height: 44px; flex: 0 0 44px; border: 0; border-radius: 50%; }

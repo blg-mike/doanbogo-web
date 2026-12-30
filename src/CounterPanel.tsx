@@ -1,10 +1,10 @@
 import { formatNumber, t, type LocaleKey } from './locales/index'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent as ReactFocusEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowDownUp, Bell, Check, ChevronDown, ChevronLeft, ChevronUp, Copy, GripVertical, Hash, Minus, MoreHorizontal, MoveDiagonal, Pin, PinOff, Plus, Repeat, Repeat2, RotateCcw, Settings, Trash2, Vibrate, Volume2, X } from 'lucide-react'
+import { ArrowDownUp, Bell, Check, ChevronDown, ChevronLeft, ChevronUp, Copy, GripVertical, Hash, Minus, MoreHorizontal, MoveDiagonal, Plus, Repeat, Repeat2, RotateCcw, Settings, Trash2, Vibrate, Volume2, X } from 'lucide-react'
 import type { CounterKind, CounterSnapshot, CounterTimerLinkMode, PatternGuide, ViewerSnapshot } from './types'
-import { MAX_COUNTER_ROW, MAX_COUNTERS_PER_TYPE, counterAlertState, createCounter, duplicateCounterSnapshot, maxCountersForType, repeatCounterProgress, repeatCounterStepBlock, setPatternCounterStartRow, taskCounterCurrent, taskSchedule } from './smartCounter'
-import { repeatCounterBlockLabel } from './counterAlertText'
+import { MAX_COUNTER_ROW, MAX_COUNTERS_PER_TYPE, alignCounterToRow, applyRepeatSettings, applyTaskSettings, counterProgressState, createCounter, duplicateCounterSnapshot, maxCountersForType, linkedCounterRow, repeatCounterProgress, setCounterGroupRow, setPatternCounterStartRow, taskSchedule } from './smartCounter'
+import { CounterProgress, counterProgressText, counterUnit } from './CounterProgress'
 import { canStartCounterPopoverDrag, COUNTER_POPOVER_LONG_PRESS_MS, getCounterPopoverDragPosition, shouldCancelCounterPopoverLongPress } from './counterPopoverDrag'
 import { getDefaultViewerPopupSize, getViewerPopupSize, getViewerPopupSizeClass, readViewerPopupAvailableBounds, type ViewerPopupRect } from './viewerPopupResize'
 import { readViewerToolSize, saveViewerToolSize, type ViewerToolSize } from './viewerToolSizes'
@@ -18,25 +18,6 @@ import { moveFocusFromClosingMenu, useMenuExit } from './useMenuExit'
 
 const kinds: CounterKind[] = ['simple', 'pattern', 'task', 'repeat']
 const kindLabels: Record<CounterKind, LocaleKey> = { simple: '자유 카운터', pattern: '무늬 카운터', task: '줄임·늘림 카운터', repeat: '반복 카운터' }
-function counterSummary(counter: CounterSnapshot) {
-  if (counter.kind === 'simple') return formatNumber(counter.value) + t('단')
-  if (counter.kind === 'task') return formatNumber(taskCounterCurrent(counter)) + '/' + formatNumber(counter.total ?? 0) + t('회')
-  if (counter.kind === 'repeat') {
-    const progress = repeatCounterProgress(counter)!
-    const rounds = formatNumber(progress.currentRepeat) + '/' + formatNumber(progress.target) + t('회')
-    return progress.nextRow === null ? rounds : t('{row}단', { row: formatNumber(progress.nextRow) }) + ' · ' + rounds
-  }
-  return formatNumber(counter.patternRow ?? 1) + '/' + formatNumber(counter.repeatLength ?? 1) + t('단')
-}
-
-function AnimatedCounterSummary({ counter }: { counter: CounterSnapshot }) {
-  const number = (value: number) => <AnimatedNumber value={value} format={formatNumber} resetKey={counter.id} aria-hidden="true" />
-  if (counter.kind === 'simple') return <>{number(counter.value)}{t('단')}</>
-  if (counter.kind === 'task') return <>{number(taskCounterCurrent(counter))}/{formatNumber(counter.total ?? 0)}{t('회')}</>
-  if (counter.kind === 'repeat') return <>{number(repeatCounterProgress(counter)?.currentRepeat ?? 1)}/{formatNumber(counter.repeatTarget ?? 1)}{t('회')}</>
-  return <>{number(counter.patternRow ?? 1)}/{formatNumber(counter.repeatLength ?? 1)}{t('단')}</>
-}
-
 function AnimatedCounterMessage({ counterId, message, animatedKey, animatedValue, values = {} }: {
   counterId: string
   message: LocaleKey
@@ -64,8 +45,12 @@ function CounterEditor({ counter, counters, isNew = false, portal = true, inline
   inline?: boolean
   onSavingChange?: (saving: boolean) => void
 }) {
-  const [draft, setDraft] = useState<CounterSnapshot>({ ...counter, taskRecords: counter.taskRecords?.map((item) => ({ ...item })), instructions: counter.instructions?.map((item) => ({ ...item })) })
-  const draftRef = useRef(draft)
+  // 고친 칸만 따로 두고 항상 최신 저장값 위에 얹는다. 편집 중 메인 단이 바뀌어도 진행이 옛 값으로 돌아가지 않는다.
+  const [newBase, setNewBase] = useState(counter)
+  const saved = isNew ? newBase : counters.find((item) => item.id === counter.id) ?? counter
+  const [edits, setEdits] = useState<Partial<CounterSnapshot>>({})
+  const editsRef = useRef(edits)
+  const draft: CounterSnapshot = { ...saved, ...edits }
   const dirtyRef = useRef(false)
   const savingRef = useRef(false)
   const retryCloseRef = useRef(false)
@@ -73,24 +58,28 @@ function CounterEditor({ counter, counters, isNew = false, portal = true, inline
   const formRef = useRef<HTMLFormElement>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [selectedMembers, setSelectedMembers] = useState(() => new Set(counters.filter((item) => item.linkedToId === counter.id).map((item) => item.id)))
-  const selectedMembersRef = useRef(selectedMembers)
-  const [linkedToId, setLinkedToId] = useState(counter.linkedToId ?? '')
-  const linkedToIdRef = useRef(linkedToId)
-  const [repeatLinkedToId, setRepeatLinkedToId] = useState(counter.repeatLinkedToId ?? '')
-  const repeatLinkedToIdRef = useRef(repeatLinkedToId)
+  const [memberEdits, setMemberEdits] = useState<Set<string> | null>(null)
+  const memberEditsRef = useRef(memberEdits)
+  const savedMembers = () => new Set(counters.filter((item) => item.linkedToId === counter.id).map((item) => item.id))
+  const selectedMembers = memberEdits ?? savedMembers()
+  const linkedToId = draft.linkedToId ?? ''
+  const repeatLinkedToId = draft.repeatLinkedToId ?? ''
   const [advanced, setAdvanced] = useState(false)
-  const [previewGenerated, setPreviewGenerated] = useState(false)
   const rowBases = counters.filter((item) => item.id !== counter.id && item.kind === 'simple' && item.unit === 'row' && !item.linkedToId)
+  // 메인 카운터는 다른 카운터를 따라가지 않으므로 목록에 넣지 않는다.
+  const linkCandidates = counters.filter((item) => item.id !== counter.id && item.id !== defaultLinkToId && item.kind !== 'repeat' && (!item.linkedToId || item.linkedToId === counter.id) && !counters.some((child) => child.linkedToId === item.id || child.repeatLinkedToId === item.id))
   const defaultBase = rowBases.find((item) => item.id === defaultLinkToId) ?? rowBases[0]
 
-  function set<K extends keyof CounterSnapshot>(key: K, value: CounterSnapshot[K]) {
-    const next = { ...draftRef.current, [key]: value }
-    draftRef.current = next
+  function change(changes: Partial<CounterSnapshot>) {
+    editsRef.current = { ...editsRef.current, ...changes }
     dirtyRef.current = true
-    setDraft(next)
+    setEdits(editsRef.current)
     retryDeleteRef.current = false
     setError('')
+  }
+
+  function set<K extends keyof CounterSnapshot>(key: K, value: CounterSnapshot[K]) {
+    change({ [key]: value })
   }
 
   function setAndSave<K extends keyof CounterSnapshot>(key: K, value: CounterSnapshot[K]) {
@@ -98,30 +87,45 @@ function CounterEditor({ counter, counters, isNew = false, portal = true, inline
     if (!isNew) void saveDraft(false)
   }
 
-  function setPatternStartRow(startRow: number) {
-    const next = setPatternCounterStartRow(draftRef.current, startRow)
-    draftRef.current = next
-    dirtyRef.current = true
-    setDraft(next)
-    retryDeleteRef.current = false
-    setError('')
+  function setPatternSchedule(schedule: Pick<CounterSnapshot, 'startRow'> | Pick<CounterSnapshot, 'repeatLength'>) {
+    const changed = { ...saved, ...editsRef.current, ...schedule }
+    const row = linkedCounterRow(counters, changed)
+    const next = setPatternCounterStartRow(row === undefined ? changed : { ...changed, currentRow: row }, changed.startRow ?? 1)
+    change({ ...schedule, currentRow: next.currentRow, patternRow: next.patternRow, value: next.value })
+  }
+
+  /** 입력 중인 설정을 저장될 모습으로 계산한다. 미리보기와 저장이 같은 결과를 쓴다. */
+  function resolveDraft(updatedDraft: CounterSnapshot): CounterSnapshot {
+    const previous = isNew ? undefined : counters.find((item) => item.id === updatedDraft.id)
+    const linked = updatedDraft.kind === 'repeat'
+      ? { ...updatedDraft, linkedToId: undefined }
+      : updatedDraft
+    const row = linkedCounterRow(counters, linked)
+    if (linked.kind === 'task') return applyTaskSettings(linked, previous, row)
+    if (linked.kind === 'repeat') return applyRepeatSettings(linked, previous, row)
+    return row === undefined ? linked : alignCounterToRow(linked, row)
   }
 
   function buildNext(updatedDraft: CounterSnapshot) {
-    let next = counters.some((item) => item.id === updatedDraft.id)
-      ? counters.map((item) => item.id === updatedDraft.id ? updatedDraft : item)
-      : [...counters, updatedDraft]
-    const rowBase = updatedDraft.kind === 'simple' && updatedDraft.unit === 'row' && !updatedDraft.linkedToId
-    if (rowBase) {
-      next = next.map((item) => item.id !== updatedDraft.id && (item.linkedToId === updatedDraft.id || selectedMembersRef.current.has(item.id))
-        ? selectedMembersRef.current.has(item.id) ? { ...item, linkedToId: updatedDraft.id } : { ...item, linkedToId: undefined }
-        : item)
-    } else if (updatedDraft.kind === 'repeat') {
-      next = next.map((item) => item.id === updatedDraft.id ? { ...item, linkedToId: undefined, repeatLinkedToId: repeatLinkedToIdRef.current || undefined } : item)
-    } else {
-      next = next.map((item) => item.id === updatedDraft.id ? { ...item, linkedToId: linkedToIdRef.current || undefined } : item)
+    const isRowBase = updatedDraft.kind === 'simple' && !updatedDraft.linkedToId
+    const previous = counters.find((item) => item.id === updatedDraft.id)
+    if (!isRowBase) {
+      const resolved = resolveDraft(updatedDraft)
+      return previous ? counters.map((item) => item.id === resolved.id ? resolved : item) : [...counters, resolved]
     }
-    return next
+    const base = { ...updatedDraft, linkedToId: undefined }
+    const members = memberEditsRef.current ?? savedMembers()
+    // 현재 숫자를 고치면 함께 진행하는 카운터도 같은 단으로 옮긴다.
+    const moved = previous && previous.value !== base.value ? setCounterGroupRow(counters, base.id, base.value) : counters
+    const row = previous && previous.value !== base.value ? base.value : base.goalCompleted ? base.value + 1 : base.value
+    const next = moved.map((item) => {
+      if (item.id === base.id) return { ...base, goalCompleted: item.goalCompleted }
+      if (item.kind === 'repeat') return item
+      const selected = members.has(item.id)
+      if (item.linkedToId === base.id) return selected ? item : { ...item, linkedToId: undefined }
+      return selected ? alignCounterToRow({ ...item, linkedToId: base.id }, row) : item
+    })
+    return previous ? next : [...next, base]
   }
 
   async function saveDraft(closeAfter: boolean) {
@@ -134,20 +138,21 @@ function CounterEditor({ counter, counters, isNew = false, portal = true, inline
       formRef.current?.reportValidity()
       return false
     }
-    if (draftRef.current.kind === 'repeat') {
-      const start = draftRef.current.repeatStartRow ?? 0
-      const end = draftRef.current.repeatEndRow ?? 0
-      const target = draftRef.current.repeatTarget ?? 0
+    const current: CounterSnapshot = { ...saved, ...editsRef.current }
+    if (current.kind === 'repeat') {
+      const start = current.repeatStartRow ?? 0
+      const end = current.repeatEndRow ?? 0
+      const target = current.repeatTarget ?? 0
       if ((end - start + 1) * target > MAX_COUNTER_ROW) {
         setError(t('반복 범위와 횟수의 총 단수는 9999 이하여야 합니다.'))
         return false
       }
-      if (draftRef.current.value > (end - start + 1) * target) {
+      if (!current.repeatLinkedToId && current.value > (end - start + 1) * target) {
         setError(t('목표 반복 단수는 이미 완료한 단수보다 작을 수 없습니다.'))
         return false
       }
     }
-    const updatedDraft = { ...draftRef.current, name: draftRef.current.name.trim() || t(kindLabels[draftRef.current.kind]) }
+    const updatedDraft = { ...current, name: current.name.trim() || t(kindLabels[current.kind]) }
     const next = buildNext(updatedDraft)
     const action = () => onSave(next, isNew ? t(kindLabels[updatedDraft.kind]) + ' ' + t('추가') : '카운터 설정 변경')
     savingRef.current = true
@@ -158,8 +163,10 @@ function CounterEditor({ counter, counters, isNew = false, portal = true, inline
       const result = await action()
       if (result === false) throw new Error('save failed')
       retryCloseRef.current = false
-      draftRef.current = updatedDraft
-      setDraft(updatedDraft)
+      editsRef.current = {}
+      setEdits(editsRef.current)
+      memberEditsRef.current = null
+      setMemberEdits(null)
       dirtyRef.current = false
       if (closeAfter) onClose()
     } catch {
@@ -188,14 +195,17 @@ function CounterEditor({ counter, counters, isNew = false, portal = true, inline
     void saveDraft(false)
   }
 
+  const followerCount = counters.filter((item) => item.linkedToId === counter.id || item.repeatLinkedToId === counter.id).length
+  const unlinkNotice = followerCount ? '\n' + t('함께 진행하던 카운터 {count}개는 연동이 풀립니다.', { count: formatNumber(followerCount) }) : ''
+
   async function deleteCounter(confirm = true) {
-    if (isNew || !onDelete || confirm && !window.confirm(t('카운터를 삭제할까요?')) || savingRef.current) return
+    if (isNew || !onDelete || confirm && !window.confirm(t('카운터를 삭제할까요?') + unlinkNotice) || savingRef.current) return
     savingRef.current = true
     setSaving(true)
     onSavingChange?.(true)
     setError('')
     try {
-      if (!await onDelete(draftRef.current)) throw new Error('delete failed')
+      if (!await onDelete(saved)) throw new Error('delete failed')
       retryDeleteRef.current = false
       onClose()
     } catch {
@@ -218,16 +228,11 @@ function CounterEditor({ counter, counters, isNew = false, portal = true, inline
         : kind === 'task'
           ? { ...replacement, id: draft.id, ...(defaultBase ? { linkedToId: defaultBase.id, currentRow: defaultBase.value } : {}), firstTaskRow: defaultBase?.value ?? 1, nextTaskRow: defaultBase?.value ?? 1, interval: 2, total: 8 }
           : { ...replacement, id: draft.id, ...(defaultBase ? { repeatLinkedToId: defaultBase.id } : {}) }
-    draftRef.current = next
+    setNewBase(next)
+    editsRef.current = {}
+    setEdits(editsRef.current)
     dirtyRef.current = true
-    setDraft(next)
-    linkedToIdRef.current = next.linkedToId ?? ''
-    setLinkedToId(linkedToIdRef.current)
-    repeatLinkedToIdRef.current = next.repeatLinkedToId ?? ''
-    setRepeatLinkedToId(repeatLinkedToIdRef.current)
     setAdvanced(false)
-    setPreviewGenerated(false)
-    if (!isNew) void saveDraft(false)
   }
 
   function updateInstruction(id: string, change: Partial<NonNullable<CounterSnapshot['instructions']>[number]>) {
@@ -237,6 +242,13 @@ function CounterEditor({ counter, counters, isNew = false, portal = true, inline
   function addInstruction() {
     setAndSave('instructions', [...(draft.instructions ?? []), { id: crypto.randomUUID(), row: 1, message: '' }])
   }
+
+  const repeatReady = draft.kind === 'repeat' && (draft.repeatStartRow ?? 0) >= 1 && (draft.repeatEndRow ?? 0) >= (draft.repeatStartRow ?? 1) && (draft.repeatTarget ?? 0) >= 1
+  const taskReady = draft.kind === 'task' && [draft.firstTaskRow, draft.interval, draft.total].every((value) => Number.isSafeInteger(value) && Number(value) >= 1 && Number(value) <= MAX_COUNTER_ROW)
+  const taskPreview = taskReady ? resolveDraft(draft) : null
+  const upcomingTaskRows = taskPreview ? taskSchedule(taskPreview, 8) : []
+  const taskPreviewRows = upcomingTaskRows.length ? t('{row}단', { row: upcomingTaskRows.map((row) => formatNumber(row)).join(' · ') }) + (taskPreview && (taskPreview.total ?? 1) - (taskPreview.completedCount ?? 0) > upcomingTaskRows.length ? ' …' : '') : t('일정 완료')
+  const passedTaskCount = Math.max(0, (taskPreview?.completedCount ?? 0) - (draft.completedCount ?? 0))
 
   const editorForm = <form ref={formRef} className={'modal-card counter-settings-modal counter-editor' + (inline ? ' counter-panel-editor' : '')} aria-busy={saving} role={inline ? undefined : 'dialog'} aria-modal={inline ? undefined : true} aria-label={isNew ? t('보조 카운터 추가') : t(kindLabels[counter.kind]) + t(" 설정")} onSubmit={save} onBlurCapture={saveOnBlur} onKeyDownCapture={saveOnEnter}>
       <div className="modal-heading"><div>{inline && <button type="button" className="counter-editor-back" aria-label={t('뒤로')} disabled={saving} onClick={onClose}><ChevronLeft size={20} /></button>}<div><p className="eyebrow">{t('카운터 설정')}</p><h2>{isNew ? t('보조 카운터 추가') : t(kindLabels[counter.kind]) + t(" 설정")}</h2></div></div>{!inline && <button type="button" className="icon-button" aria-label={t("닫기")} disabled={saving} onClick={onClose}><X size={20} /></button>}</div>
@@ -249,25 +261,20 @@ function CounterEditor({ counter, counters, isNew = false, portal = true, inline
             return <button type="button" key={kind} className={'counter-kind-choice' + (draft.kind === kind ? ' selected' : '')} disabled={maxCountersForType(counters, kind) >= MAX_COUNTERS_PER_TYPE} aria-pressed={draft.kind === kind} onClick={() => chooseKind(kind)}><Icon size={19} /><span><b>{t(kindLabels[kind])}</b><small>{t(description[kind])}</small></span><i aria-hidden="true">{draft.kind === kind ? '✓' : ''}</i></button>
           })}
         </section>}
-        <label className="counter-settings-field">{t("이름")}<input required maxLength={100} autoFocus value={draft.name} onChange={(event) => set('name', event.currentTarget.value)} /></label>
+        <label className="counter-settings-field">{t("이름")}<input required maxLength={100} value={draft.name} onChange={(event) => set('name', event.currentTarget.value)} /></label>
         {draft.kind === 'simple' && <>
-          <label className="counter-settings-field">{t("현재 숫자")}<input type="number" min="0" max={MAX_COUNTER_ROW} value={draft.value} onChange={(event) => set('value', Number(event.currentTarget.value))} /></label>
+          <label className="counter-settings-field">{t("현재 숫자")}<input required type="number" min={Math.min(1, counter.value)} max={MAX_COUNTER_ROW} value={draft.value || (counter.value ? '' : 0)} onChange={(event) => set('value', Number(event.currentTarget.value))} /></label>
         </>}
         {draft.kind === 'pattern' && <>
-          <label className="counter-settings-field">{t("반복 단수")}<input required type="number" min="1" max={MAX_COUNTER_ROW} value={draft.repeatLength ?? 1} onChange={(event) => set('repeatLength', Number(event.currentTarget.value))} /></label>
-          <label className="counter-settings-field">{t("첫 무늬단")}<input required type="number" min="1" max={MAX_COUNTER_ROW} value={draft.startRow ?? 1} onChange={(event) => setPatternStartRow(Number(event.currentTarget.value))} /></label>
-          <div className="counter-settings-checks"><label><input type="checkbox" checked={draft.patternAlertEnabled !== false} onChange={(event) => setAndSave('patternAlertEnabled', event.currentTarget.checked)} />{t("무늬단에서 알려주기")}</label><label><input type="checkbox" checked={draft.patternPreviewEnabled === true} onChange={(event) => setAndSave('patternPreviewEnabled', event.currentTarget.checked)} />{t("1단 전에 미리 알리기")}</label></div>
+          <label className="counter-settings-field">{t("반복 단수")}<input required type="number" min="1" max={MAX_COUNTER_ROW} value={(draft.repeatLength ?? 1) || ''} onChange={(event) => setPatternSchedule({ repeatLength: Number(event.currentTarget.value) })} /></label>
+          {linkedToId && <>
+            <label className="counter-settings-field">{t("첫 무늬단")}<input required type="number" min="1" max={MAX_COUNTER_ROW} value={(draft.startRow ?? 1) || ''} onChange={(event) => setPatternSchedule({ startRow: Number(event.currentTarget.value) })} /></label>
+            <div className="counter-settings-checks"><label><input type="checkbox" checked={draft.patternAlertEnabled !== false} onChange={(event) => setAndSave('patternAlertEnabled', event.currentTarget.checked)} />{t("무늬단에서 알려주기")}</label></div>
+          </>}
           <button type="button" className="secondary-button counter-advanced-toggle" aria-expanded={advanced} onClick={() => setAdvanced((open) => !open)}>{advanced ? t('추가 설정 접기') : t('추가 설정 펼치기')}{advanced ? <ChevronUp size={15} /> : <ChevronDown size={15} />}</button>
           {advanced && <>
-            <div className="counter-settings-grid">
-              <label className="counter-settings-field">{t("현재 단")}<input type="number" min="1" max={MAX_COUNTER_ROW} value={draft.currentRow ?? 1} onChange={(event) => set('currentRow', Number(event.currentTarget.value))} /></label>
-              <label className="counter-settings-field">{t("현재 무늬 단")}<input type="number" min="1" max={draft.repeatLength ?? 1} value={draft.patternRow ?? 1} onChange={(event) => set('patternRow', Number(event.currentTarget.value))} /></label>
-            </div>
-            <div className="counter-settings-grid">
-              <label className="counter-settings-field">{t("반복 번호 시작")}<input type="number" min="1" max={MAX_COUNTER_ROW} placeholder={t("입력 시 표시")} value={draft.repeatStartNumber ?? ''} onChange={(event) => set('repeatStartNumber', event.currentTarget.value ? Number(event.currentTarget.value) : undefined)} /></label>
-            </div>
-            <label className="counter-settings-field">{t("총 반복 횟수")}<input type="number" min="1" max={MAX_COUNTER_ROW} placeholder={t("계속 반복")} value={draft.repeatCount ?? ''} onChange={(event) => set('repeatCount', event.currentTarget.value ? Number(event.currentTarget.value) : null)} /></label>
-            <section className="counter-task-settings" aria-label={t("무늬 교차 안내")}>
+            <label className="counter-settings-field">{t("현재 무늬 단")}<input required type="number" min="1" max={draft.repeatLength ?? 1} value={(draft.patternRow ?? 1) || ''} onChange={(event) => set('patternRow', Number(event.currentTarget.value))} /></label>
+            {linkedToId && <section className="counter-task-settings" aria-label={t("무늬 교차 안내")}>
               <div className="counter-task-settings-heading"><strong>{t("교차·무늬 안내")}</strong></div>
               {(draft.instructions ?? []).map((item) => <div className="counter-instruction-row" key={item.id}>
                 <label>{t("무늬 단")}<input type="number" min="1" max={draft.repeatLength ?? MAX_COUNTER_ROW} value={item.row} onChange={(event) => updateInstruction(item.id, { row: Number(event.currentTarget.value) })} /></label>
@@ -275,42 +282,37 @@ function CounterEditor({ counter, counters, isNew = false, portal = true, inline
                 <button type="button" className="icon-button" aria-label={t("안내 삭제")} onClick={() => setAndSave('instructions', (draft.instructions ?? []).filter((candidate) => candidate.id !== item.id))}><Trash2 size={15} /></button>
               </div>)}
               <button type="button" className="secondary-button counter-task-add" onClick={addInstruction}><Plus size={15} />{t("교차 안내 추가")}</button>
-            </section>
+            </section>}
           </>}
         </>}
         {draft.kind === 'task' && <>
           <fieldset className="counter-task-kind-field"><legend>{t('어떤 작업인가요?')}</legend><div role="group" aria-label={t('어떤 작업인가요?')} style={{ '--active-task-index': draft.taskKind === 'increase' ? 1 : 0 } as CSSProperties}><button type="button" className={(draft.taskKind ?? 'decrease') === 'decrease' ? 'selected' : ''} aria-pressed={(draft.taskKind ?? 'decrease') === 'decrease'} onClick={() => setAndSave('taskKind', 'decrease')}>{t('줄임')}</button><button type="button" className={draft.taskKind === 'increase' ? 'selected' : ''} aria-pressed={draft.taskKind === 'increase'} onClick={() => setAndSave('taskKind', 'increase')}>{t('늘림')}</button></div></fieldset>
           <div className="counter-settings-grid">
-            <label className="counter-settings-field">{t("몇 단부터 시작하나요?")}<input type="number" min="1" max={MAX_COUNTER_ROW} value={draft.firstTaskRow ?? 1} onChange={(event) => { const firstTaskRow = Number(event.currentTarget.value); set('firstTaskRow', firstTaskRow); set('nextTaskRow', firstTaskRow) }} /></label>
-            <label className="counter-settings-field">{t("이후 간격")}<input type="number" min="1" max={MAX_COUNTER_ROW} value={draft.interval ?? 6} onChange={(event) => set('interval', Number(event.currentTarget.value))} /></label>
+            <label className="counter-settings-field">{t("몇 단부터 시작하나요?")}<input required type="number" min="1" max={MAX_COUNTER_ROW} value={(draft.firstTaskRow ?? 1) || ''} onChange={(event) => set('firstTaskRow', Number(event.currentTarget.value))} /></label>
+            <label className="counter-settings-field">{t("이후 간격")}<input required type="number" min="1" max={MAX_COUNTER_ROW} value={(draft.interval ?? 6) || ''} onChange={(event) => set('interval', Number(event.currentTarget.value))} /></label>
           </div>
-          <label className="counter-settings-field">{t("몇 번 하나요?")}<input type="number" min="1" max={MAX_COUNTER_ROW} value={draft.total ?? 8} onChange={(event) => set('total', Number(event.currentTarget.value))} /></label>
-          {isNew && <button type="button" className="counter-preview-generate" onClick={() => setPreviewGenerated(true)}><Check size={16} />{t('미리보기 생성')}</button>}
-          {(!isNew || previewGenerated) && <div className="counter-schedule-preview"><strong>{t(draft.taskKind === 'increase' ? '늘림 미리보기' : '줄임 미리보기')}</strong><span><AnimatedNumber value={draft.completedCount ?? 0} format={formatNumber} resetKey={draft.id} /> / <AnimatedNumber value={draft.total ?? 8} format={formatNumber} resetKey={draft.id} />{t('회')}</span><small>{taskSchedule(draft, 8).join(' · ') || t('일정 완료')}</small></div>}
+          <label className="counter-settings-field">{t("몇 번 하나요?")}<input required type="number" min="1" max={MAX_COUNTER_ROW} value={(draft.total ?? 8) || ''} onChange={(event) => set('total', Number(event.currentTarget.value))} /></label>
+          {taskPreview && <div className="counter-schedule-preview" aria-live="polite"><strong>{t(draft.taskKind === 'increase' ? '늘림 미리보기' : '줄임 미리보기')}</strong><span>{formatNumber(Math.min(taskPreview.total ?? 1, taskPreview.completedCount ?? 0))} / {formatNumber(taskPreview.total ?? 1)}{counterUnit('회')}</span><small>{taskPreviewRows}</small>{passedTaskCount > 0 && <small>{t('이미 지난 작업 {count}번은 완료로 셉니다.', { count: formatNumber(passedTaskCount) })}</small>}</div>}
         </>}
         {draft.kind === 'repeat' && <>
           <div className="counter-settings-grid">
-            <label className="counter-settings-field">{t('시작 단')}<input required type="number" inputMode="numeric" min="1" max={MAX_COUNTER_ROW} step="1" value={draft.repeatStartRow ?? 1} onChange={(event) => set('repeatStartRow', Number(event.currentTarget.value))} /></label>
-            <label className="counter-settings-field">{t('종료 단')}<input required type="number" inputMode="numeric" min={draft.repeatStartRow ?? 1} max={MAX_COUNTER_ROW} step="1" value={draft.repeatEndRow ?? 2} onChange={(event) => set('repeatEndRow', Number(event.currentTarget.value))} /></label>
+            <label className="counter-settings-field">{t('시작 단')}<input required type="number" inputMode="numeric" min="1" max={MAX_COUNTER_ROW} step="1" value={(draft.repeatStartRow ?? 1) || ''} onChange={(event) => set('repeatStartRow', Number(event.currentTarget.value))} /></label>
+            <label className="counter-settings-field">{t('종료 단')}<input required type="number" inputMode="numeric" min={draft.repeatStartRow ?? 1} max={MAX_COUNTER_ROW} step="1" value={(draft.repeatEndRow ?? 2) || ''} onChange={(event) => set('repeatEndRow', Number(event.currentTarget.value))} /></label>
           </div>
-          <label className="counter-settings-field">{t('목표 반복 횟수')}<input required type="number" inputMode="numeric" min="1" max={MAX_COUNTER_ROW} step="1" value={draft.repeatTarget ?? 5} onChange={(event) => set('repeatTarget', Number(event.currentTarget.value))} /></label>
+          <label className="counter-settings-field">{t('목표 반복 횟수')}<input required type="number" inputMode="numeric" min="1" max={MAX_COUNTER_ROW} step="1" value={(draft.repeatTarget ?? 5) || ''} onChange={(event) => set('repeatTarget', Number(event.currentTarget.value))} /></label>
           {(() => {
-            const progress = repeatCounterProgress(draft)
+            const progress = repeatCounterProgress(repeatReady ? resolveDraft(draft) : draft)
             return progress && <div className="counter-repeat-preview" aria-live="polite">
               <strong>{t('반복 {start}~{end}단 × {target}회', { start: formatNumber(progress.startRow), end: formatNumber(progress.endRow), target: formatNumber(progress.target) })}</strong>
-              <span>{t('현재 반복 {current} / {target}회', { current: formatNumber(progress.currentRepeat), target: formatNumber(progress.target) })}</span>
-              <span>{progress.complete ? t('목표 반복 완료') : t('{row}단', { row: formatNumber(progress.nextRow ?? progress.startRow) })}</span>
               <span>{t('총 {completed} / {total}단 완료', { completed: formatNumber(progress.completedRows), total: formatNumber(progress.totalRows) })}</span>
             </div>
           })()}
-          <label className="counter-settings-field">{t('일반 카운터 연동')}<select value={repeatLinkedToId} onChange={(event) => { repeatLinkedToIdRef.current = event.currentTarget.value; setRepeatLinkedToId(repeatLinkedToIdRef.current); set('repeatLinkedToId', repeatLinkedToIdRef.current || undefined); if (!isNew) void saveDraft(false) }}><option value="">{t('연동 안 함')}</option>{rowBases.map((base) => <option key={base.id} value={base.id}>{base.name}{t(' · 현재 ')}{base.value}{t('단')}</option>)}</select></label>
+          <label className="counter-settings-field">{t('일반 카운터 연동')}<select value={repeatLinkedToId} onChange={(event) => setAndSave('repeatLinkedToId', event.currentTarget.value || undefined)}><option value="">{t('연동 안 함')}</option>{rowBases.map((base) => <option key={base.id} value={base.id}>{base.name}{t(' · 현재 ')}{base.value}{counterUnit('단')}</option>)}</select></label>
           <p className="counter-link-note">{t('일반 카운터를 연동하면 그 카운터의 +/−에 맞춰 반복 숫자가 자동으로 바뀝니다.')}</p>
         </>}
-        {draft.kind === 'simple' && draft.unit === 'row' && !draft.linkedToId && <section className="counter-link-editor"><strong>{t("이 단 완료와 함께 진행")}</strong><span>{t("현재 숫자는 유지되고 다음 완료부터 적용됩니다.")}</span>{counters.filter((item) => item.id !== draft.id && item.kind !== 'repeat' && (!item.linkedToId || item.linkedToId === draft.id) && (!counters.some((child) => child.linkedToId === item.id) || item.linkedToId === draft.id)).map((item) => <label key={item.id}><input type="checkbox" checked={selectedMembers.has(item.id)} onChange={(event) => { const next = new Set(selectedMembersRef.current); if (event.currentTarget.checked) next.add(item.id); else next.delete(item.id); selectedMembersRef.current = next; setSelectedMembers(next); dirtyRef.current = true; setError(''); if (!isNew) void saveDraft(false) }} />{item.name} · {t(kindLabels[item.kind])}</label>)}</section>}
-        {draft.kind !== 'repeat' && !(draft.kind === 'simple' && draft.unit === 'row' && !draft.linkedToId) && <label className="counter-settings-field">{t("함께 진행할 기준 단")}<select value={linkedToId} onChange={(event) => { linkedToIdRef.current = event.currentTarget.value; setLinkedToId(linkedToIdRef.current); set('linkedToId', linkedToIdRef.current || undefined); if (!isNew) void saveDraft(false) }}><option value="">{t("연동 안 함")}</option>{rowBases.map((base) => <option key={base.id} value={base.id}>{base.name}{t(" · 현재 ")}{base.value}{t("단")}</option>)}</select></label>}
-        {draft.linkedToId && <p className="counter-link-note">{t("현재 단 ")}{draft.currentRow ?? 1}{t(" · 기준 카운터와 함께 진행합니다.")}</p>}
+        {!isNew && draft.kind === 'simple' && !linkedToId && linkCandidates.length > 0 && <section className="counter-link-editor"><strong>{t("이 단 완료와 함께 진행")}</strong><span>{t("현재 숫자는 유지되고 다음 완료부터 적용됩니다.")}</span>{linkCandidates.map((item) => <label key={item.id}><input type="checkbox" checked={selectedMembers.has(item.id)} onChange={(event) => { const next = new Set(selectedMembers); if (event.currentTarget.checked) next.add(item.id); else next.delete(item.id); memberEditsRef.current = next; setMemberEdits(next); dirtyRef.current = true; setError(''); if (!isNew) void saveDraft(false) }} />{item.name} · {t(kindLabels[item.kind])}</label>)}</section>}
+        {draft.kind !== 'repeat' && !(draft.kind === 'simple' && (draft.id === defaultLinkToId || selectedMembers.size > 0 || counters.some((item) => item.repeatLinkedToId === draft.id))) && rowBases.length > 0 && <label className="counter-settings-field">{t("함께 진행할 기준 단")}<select value={linkedToId} onChange={(event) => setAndSave('linkedToId', event.currentTarget.value || undefined)}><option value="">{t("연동 안 함")}</option>{rowBases.map((base) => <option key={base.id} value={base.id}>{base.name}{t(" · 현재 ")}{base.value}{counterUnit('단')}</option>)}</select></label>}
         {!isNew && <div className="counter-editor-management">
-          <button type="button" aria-label={draft.pinned ? t('고정 해제') : t('상단 고정')} title={draft.pinned ? t('고정 해제') : t('상단 고정')} disabled={saving} onClick={() => setAndSave('pinned', !draft.pinned)}>{draft.pinned ? <PinOff size={16} /> : <Pin size={16} />}{draft.pinned ? t('고정 해제') : t('상단 고정')}</button>
           <button type="button" aria-label={t('삭제')} title={!canDelete ? t('메인 카운터는 하나 이상 필요합니다') : t('삭제')} disabled={saving || !canDelete} onClick={() => void deleteCounter()}><Trash2 size={16} />{t('삭제')}</button>
         </div>}
         {error && <div className="counter-storage-error" role="alert"><span>{error}</span><button type="button" disabled={saving} onClick={() => retryDeleteRef.current ? void deleteCounter(false) : void saveDraft(retryCloseRef.current)}>{saving ? t('저장하는 중…') : t('다시 시도')}</button></div>}
@@ -349,7 +351,7 @@ function CounterSettings({ view, snapshot, counters, timerLinkMode, onSave, onTi
 }) {
   const baseCounters = counters.filter((counter) => counter.kind === 'simple' && counter.unit === 'row' && !counter.linkedToId)
   const initialBase = baseCounters.find((counter) => counter.id === snapshot.counterMainId) ?? baseCounters[0]
-  const [draft, setDraft] = useState(() => ({
+  const savedSettings = {
     mainId: initialBase?.id ?? '',
     goalRow: initialBase?.goalRow ? String(initialBase.goalRow) : '',
     knittingMode: initialBase?.knittingMode ?? 'flat' as 'flat' | 'round',
@@ -360,12 +362,22 @@ function CounterSettings({ view, snapshot, counters, timerLinkMode, onSave, onTi
     vibration: snapshot.counterVibrationEnabled === true,
     preview: snapshot.counterPreviewEnabled === true,
     timerLinkMode,
-  }))
+  }
+  const [draft, setDraft] = useState(savedSettings)
   const draftRef = useRef(draft)
   const savingRef = useRef(false)
   const retryRef = useRef<(() => Promise<boolean>) | null>(null)
+  const [retryable, setRetryable] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  // 실행 취소처럼 밖에서 저장값이 바뀌면 화면도 따라간다. 저장 중에는 실패할 때를 위해 입력을 지킨다.
+  const savedSettingsKey = JSON.stringify(savedSettings)
+  const [shownSettingsKey, setShownSettingsKey] = useState(savedSettingsKey)
+  if (!saving && savedSettingsKey !== shownSettingsKey) {
+    setShownSettingsKey(savedSettingsKey)
+    setDraft(savedSettings)
+  }
+  useLayoutEffect(() => { draftRef.current = draft }, [draft])
   const [managementMode, setManagementMode] = useState<'normal' | 'select' | 'edit'>('normal')
   const [selectedCounterIds, setSelectedCounterIds] = useState<string[]>([])
   const [swipedCounterId, setSwipedCounterId] = useState<string | null>(null)
@@ -414,6 +426,7 @@ function CounterSettings({ view, snapshot, counters, timerLinkMode, onSave, onTi
       return true
     } catch {
       retryRef.current = action
+      setRetryable(true)
       setError(t('카운터와 진행선을 저장하지 못했습니다. 저장 공간을 확인하고 다시 시도해 주세요.'))
       return false
     } finally {
@@ -427,6 +440,7 @@ function CounterSettings({ view, snapshot, counters, timerLinkMode, onSave, onTi
     draftRef.current = nextDraft
     setDraft(nextDraft)
     retryRef.current = null
+    setRetryable(false)
     setError('')
     const selected = nextCounters.find((counter) => counter.id === nextDraft.mainId)
     if (!selected || selected.kind !== 'simple' || selected.unit !== 'row') {
@@ -438,13 +452,17 @@ function CounterSettings({ view, snapshot, counters, timerLinkMode, onSave, onTi
       setError(t('목표 단은 1~{max} 사이의 정수로 입력해 주세요.', { max: formatNumber(MAX_COUNTER_ROW) }))
       return
     }
-    if (parsedGoal !== null && parsedGoal < selected.value) {
+    const goalChanged = parsedGoal !== (selected.goalRow ?? null)
+    if (goalChanged && parsedGoal !== null && parsedGoal < selected.value) {
       setError(t('목표 단은 현재 단({current}단) 이상으로 설정해 주세요.', { current: formatNumber(selected.value) }))
       return
     }
+    // 끝낸 목표를 늘리거나 지우면 그 단은 이미 떴으므로 다음 단부터 이어 간다.
+    const continuesAfterGoal = goalChanged && selected.goalCompleted === true && (parsedGoal === null || parsedGoal > selected.value)
     const next = nextCounters.map((counter) => counter.id !== nextDraft.mainId || counter.kind !== 'simple' ? counter : {
       ...counter,
-      goalRow: parsedGoal,
+      ...(continuesAfterGoal ? { value: Math.min(MAX_COUNTER_ROW, counter.value + 1) } : {}),
+      goalRow: parsedGoal ?? (counter.goalRow === undefined ? undefined : null),
       knittingMode: nextDraft.knittingMode,
       goalFinalSide: parsedGoal === null ? undefined : nextDraft.goalFinalSide,
       firstSide: nextDraft.firstSide,
@@ -601,27 +619,18 @@ function CounterSettings({ view, snapshot, counters, timerLinkMode, onSave, onTi
 
   function renderAuxiliaryCounter(counter: CounterSnapshot) {
     const repeat = counter.kind === 'repeat' ? repeatCounterProgress(counter)! : null
-    const blocked = counter.kind === 'repeat' ? repeatCounterStepBlock(counters, counter.id, 1) : null
-    const blockedLabel = repeatCounterBlockLabel(blocked)
-    const base = counter.kind === 'repeat' ? counters.find((item) => item.id === counter.repeatLinkedToId) : undefined
     return <article className={'counter-main-aux-card' + (counter.kind === 'repeat' ? ' counter-main-repeat-card' : '') + (selectedCounterIds.includes(counter.id) ? ' selected' : '') + (draggedCounterId === counter.id ? ' is-reordering' : '') + (swipedCounterId === counter.id ? ' is-swiped' : '')} style={{ '--counter-color': counter.color } as CSSProperties} data-layout-motion-key={counter.id} data-counter-order-id={counter.id} key={counter.id}
       onPointerDown={(event) => handleCounterSwipeStart(event, counter.id)} onPointerUp={handleCounterSwipeEnd} onPointerCancel={() => { swipeStartRef.current = null }}>
       {managementMode === 'edit' && <button type="button" className="counter-order-handle" aria-label={t('카운터 순서 변경: {name}', { name: counter.name })} draggable onPointerDown={(event) => beginTouchReorder(event, counter.id)} onDragStart={(event) => { setDraggedCounterId(counter.id); event.dataTransfer.setData('text/plain', counter.id) }} onDragEnd={() => setDraggedCounterId(null)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); reorderCounter(event.dataTransfer.getData('text/plain') || draggedCounterId || '', counter.id, true); setDraggedCounterId(null) }} onKeyDown={(event) => { if (event.key === 'ArrowUp' || event.key === 'ArrowDown') { event.preventDefault(); const index = auxiliaryCounters.findIndex((item) => item.id === counter.id); const target = auxiliaryCounters[index + (event.key === 'ArrowUp' ? -1 : 1)]; if (target) reorderCounter(counter.id, target.id) } }}><GripVertical size={17} /></button>}
       {managementMode === 'select' && <span className={'counter-select-indicator' + (selectedCounterIds.includes(counter.id) ? ' selected' : '')} aria-hidden="true">{selectedCounterIds.includes(counter.id) ? '✓' : ''}</span>}
       <span className="counter-main-aux-color" style={{ background: counter.color }} />
-      <button type="button" className="counter-main-aux-copy" disabled={saving || managementMode === 'edit'} aria-label={`${counter.name}: ${t(kindLabels[counter.kind])}, ${counterSummary(counter)}, ${t('설정')}`} onClick={(event) => { if (Date.now() < swipeClickSuppressUntilRef.current) { swipeClickSuppressUntilRef.current = 0; event.preventDefault(); return }; if (swipedCounterId === counter.id) { setSwipedCounterId(null); event.preventDefault(); return }; handleAuxiliaryCard(counter, event.currentTarget) }}>
+      <button type="button" className="counter-main-aux-copy" disabled={saving || managementMode === 'edit'} aria-label={`${counter.name}: ${t(kindLabels[counter.kind])}, ${counterProgressText(counters, counter)}, ${t('설정')}`} onClick={(event) => { if (Date.now() < swipeClickSuppressUntilRef.current) { swipeClickSuppressUntilRef.current = 0; event.preventDefault(); return }; if (swipedCounterId === counter.id) { setSwipedCounterId(null); event.preventDefault(); return }; handleAuxiliaryCard(counter, event.currentTarget) }}>
         <strong>{counter.name}</strong>
-        {repeat ? <>
-          <small>{t('반복 {start}~{end}단 × {target}회', { start: formatNumber(repeat.startRow), end: formatNumber(repeat.endRow), target: formatNumber(repeat.target) })}</small>
-          <strong>{repeat.complete ? t('목표 반복 완료') : <AnimatedCounterMessage counterId={counter.id} message="{row}단" animatedKey="row" animatedValue={repeat.nextRow ?? repeat.startRow} />}</strong>
-          <small><AnimatedCounterMessage counterId={counter.id} message="현재 반복 {current} / {target}회" animatedKey="current" animatedValue={repeat.currentRepeat} values={{ target: formatNumber(repeat.target) }} /></small>
-          <small><AnimatedCounterMessage counterId={counter.id} message="총 {completed} / {total}단 완료" animatedKey="completed" animatedValue={repeat.completedRows} values={{ total: formatNumber(repeat.totalRows) }} /></small>
-          <small>{base?.kind === 'simple' ? base.name : t('연동 안 함')}</small>
-          {blockedLabel && <small role="status">{blockedLabel}</small>}
-        </> : <small>{t(kindLabels[counter.kind])} · <AnimatedCounterSummary counter={counter} /></small>}
+        <small>{repeat ? t('반복 {start}~{end}단 × {target}회', { start: formatNumber(repeat.startRow), end: formatNumber(repeat.endRow), target: formatNumber(repeat.target) }) : t(kindLabels[counter.kind])}</small>
+        <small><CounterProgress counters={counters} counter={counter} /></small>
       </button>
-      {counter.kind === 'repeat' && !counter.repeatLinkedToId && managementMode === 'normal' && <div className="counter-main-repeat-actions"><CounterStepButton className="counter-repeat-step" label={t('반복 단 줄이기')} disabled={saving || counterActionSaving || counter.value <= 0} onStep={() => onRepeatStep(counter.id, -1)}><Minus size={20} /></CounterStepButton><CounterStepButton className="counter-repeat-step" label={t('반복 단 늘리기')} title={blockedLabel} disabled={saving || counterActionSaving || repeat?.complete === true} onStep={() => onRepeatStep(counter.id, 1)}><Plus size={20} /></CounterStepButton></div>}
-      {counter.kind !== 'repeat' && managementMode === 'normal' && <div className="counter-main-repeat-actions"><CounterStepButton className="counter-repeat-step" label={t('보조 카운터 줄이기')} disabled={saving || counterActionSaving || (counter.kind === 'simple' ? counter.value <= 1 : counter.kind === 'task' ? (counter.completedCount ?? 0) <= 0 : false)} onStep={() => onCounterStep(counter.id, -1)}><Minus size={20} /></CounterStepButton><CounterStepButton className="counter-repeat-step" label={t('보조 카운터 늘리기')} disabled={saving || counterActionSaving || counter.kind === 'task' && (counter.completedCount ?? 0) >= (counter.total ?? 0)} onStep={() => onCounterStep(counter.id, 1)}><Plus size={20} /></CounterStepButton></div>}
+      {counter.kind === 'repeat' && !counter.repeatLinkedToId && managementMode === 'normal' && <div className="counter-main-repeat-actions"><CounterStepButton className="counter-repeat-step" label={t('반복 단 줄이기')} disabled={saving || counterActionSaving || counter.value <= 0} onStep={() => onRepeatStep(counter.id, -1)}><Minus size={20} /></CounterStepButton><CounterStepButton className="counter-repeat-step" label={t('반복 단 늘리기')} disabled={saving || counterActionSaving || repeat?.complete === true} onStep={() => onRepeatStep(counter.id, 1)}><Plus size={20} /></CounterStepButton></div>}
+      {counter.kind !== 'repeat' && managementMode === 'normal' && <div className="counter-main-repeat-actions"><CounterStepButton className="counter-repeat-step" label={t('보조 카운터 줄이기')} disabled={saving || counterActionSaving || counterProgressState(counters, counter).kind === 'waiting' || (counter.kind === 'simple' ? counter.value <= 1 : counter.kind === 'task' ? (counter.completedCount ?? 0) <= 0 : false)} onStep={() => onCounterStep(counter.id, -1)}><Minus size={20} /></CounterStepButton><CounterStepButton className="counter-repeat-step" label={t('보조 카운터 늘리기')} disabled={saving || counterActionSaving || counter.kind === 'task' && (counter.completedCount ?? 0) >= (counter.total ?? 0)} onStep={() => onCounterStep(counter.id, 1)}><Plus size={20} /></CounterStepButton></div>}
       {managementMode === 'edit' && <button type="button" className="counter-item-delete" aria-label={t('카운터 삭제: {name}', { name: counter.name })} onClick={() => void deleteSelectedCounters([counter.id])}><Trash2 size={17} /></button>}
       {managementMode === 'normal' && <div className="counter-item-menu-anchor"><button type="button" className="counter-item-menu-trigger" aria-label={`${counter.name} · ${t('더보기')}`} aria-expanded={menuCounterId === counter.id} onClick={() => menuCounterId === counter.id ? closeCounterMenu(true) : openCounterMenu(counter.id)} onKeyDown={closeCounterMenuOnEscape}><MoreHorizontal size={19} /></button>{(menuCounterId === counter.id || exitingMenuCounterId === counter.id) && <div className={'counter-item-menu' + (exitingMenuCounterId === counter.id && menuCounterId !== counter.id ? ' is-exiting' : '')} aria-hidden={exitingMenuCounterId === counter.id && menuCounterId !== counter.id ? true : undefined} inert={exitingMenuCounterId === counter.id && menuCounterId !== counter.id ? true : undefined} role="menu" onKeyDown={closeCounterMenuOnEscape} onAnimationEnd={(event) => { if (event.target === event.currentTarget && event.animationName === 'ui-surface-exit') finishMenuExit(counter.id) }}><button type="button" role="menuitem" onClick={(event) => { closeCounterMenu(true); const trigger = event.currentTarget.closest('.counter-item-menu-anchor')?.querySelector<HTMLButtonElement>('.counter-item-menu-trigger'); onEdit(counter, trigger ?? event.currentTarget) }}><Settings size={15} />{t('설정 수정')}</button><button type="button" role="menuitem" disabled={maxCountersForType(counters, counter.kind) >= MAX_COUNTERS_PER_TYPE} onClick={() => { closeCounterMenu(true); void onDuplicate(counter).then((saved) => setManagementError(saved ? '' : t('카운터 복제에 실패했습니다.'))) }}><Copy size={15} />{t('복제')}</button><button type="button" role="menuitem" onClick={() => { closeCounterMenu(true); void deleteSelectedCounters([counter.id]) }}><Trash2 size={15} />{t('삭제')}</button></div>}</div>}
       {swipedCounterId === counter.id && managementMode === 'normal' && <button type="button" className="counter-swipe-delete" onClick={() => void deleteSelectedCounters([counter.id])}>{t('삭제')}</button>}
@@ -633,11 +642,11 @@ function CounterSettings({ view, snapshot, counters, timerLinkMode, onSave, onTi
         {view === 'main' ? <>
           <section className="counter-main-design-section">
             <header><h3>{t('메인 카운터')}</h3><strong>{selectedMain?.name ?? t('카운터')}</strong></header>
-            <label className="counter-settings-field">{t('현재 작업')}<select disabled={saving} value={draft.mainId} onChange={(event) => selectMain(event.currentTarget.value)}>{baseCounters.map((counter) => <option key={counter.id} value={counter.id}>{counter.name}{t(' · 현재 ')}{formatNumber(counter.value)}{t('단')}</option>)}</select></label>
+            {baseCounters.length > 1 && <label className="counter-settings-field">{t('현재 작업')}<select disabled={saving} value={draft.mainId} onChange={(event) => selectMain(event.currentTarget.value)}>{baseCounters.map((counter) => <option key={counter.id} value={counter.id}>{counter.name}{t(' · 현재 ')}{formatNumber(counter.value)}{counterUnit('단')}</option>)}</select></label>}
             <div className="counter-main-setting-row"><span>{t('뜨기 방식')}</span><div className="counter-knitting-mode" role="group" aria-label={t('뜨기 방식')} style={{ '--active-mode-index': draft.knittingMode === 'round' ? 1 : 0 } as CSSProperties}>
               {knittingModes.map(([mode, label]) => <button type="button" key={mode} disabled={saving} aria-pressed={draft.knittingMode === mode} className={draft.knittingMode === mode ? 'selected' : ''} onClick={() => changeKnittingMode(mode)}>{t(label)}</button>)}
             </div></div>
-            <div className="counter-main-setting-row counter-goal-setting-row"><label htmlFor="counter-goal-row">{t('목표단')} <small id="counter-goal-optional">{t('선택 항목')}</small></label><div className="counter-goal-input-wrap"><input id="counter-goal-row" disabled={saving} type="number" min="1" max={MAX_COUNTER_ROW} step="1" value={draft.goalRow} aria-describedby="counter-goal-optional" placeholder="00" onChange={(event) => { const goalRow = event.currentTarget.value; const target = Number(goalRow); const next = { ...draftRef.current, goalRow, ...(Number.isSafeInteger(target) && target > 0 ? { goalFinalSide: sideForGoal(target, draftRef.current.firstSide, 1) } : {}) }; draftRef.current = next; setDraft(next); retryRef.current = null; setError('') }} onBlur={() => persist()} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } }} /><span>{t('단')}</span></div></div>
+            <div className="counter-main-setting-row counter-goal-setting-row"><label htmlFor="counter-goal-row">{t('목표단')} <small id="counter-goal-optional">{t('선택 항목')}</small></label><div className="counter-goal-input-wrap"><input id="counter-goal-row" disabled={saving} type="number" min="1" max={MAX_COUNTER_ROW} step="1" value={draft.goalRow} aria-describedby="counter-goal-optional" placeholder="60" onChange={(event) => { const goalRow = event.currentTarget.value; const target = Number(goalRow); const next = { ...draftRef.current, goalRow, ...(Number.isSafeInteger(target) && target > 0 ? { goalFinalSide: sideForGoal(target, draftRef.current.firstSide, 1) } : {}) }; draftRef.current = next; setDraft(next); retryRef.current = null; setError('') }} onBlur={() => { if (draftRef.current.goalRow !== (selectedMain?.goalRow ? String(selectedMain.goalRow) : '')) persist() }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } }} /><span>{counterUnit('단')}</span></div></div>
             {draft.knittingMode !== 'round' && <>
               {draft.goalRow && <div className="counter-settings-choice"><span>{t('목표 마지막 면')}</span>{(['rs', 'ws'] as const).map((side) => <button type="button" disabled={saving} key={side} className={draft.goalFinalSide === side ? 'selected' : ''} onClick={() => changeGoalSide(side)}>{side.toUpperCase()}</button>)}</div>}
               <div className="counter-settings-choice"><span>{t('첫 단 면')}</span>{(['rs', 'ws'] as const).map((side) => <button type="button" disabled={saving} key={side} className={draft.firstSide === side ? 'selected' : ''} onClick={() => changeFirstSide(side)}>{side.toUpperCase()}</button>)}</div>
@@ -652,7 +661,7 @@ function CounterSettings({ view, snapshot, counters, timerLinkMode, onSave, onTi
         </> : <>
           <h2 className="counter-panel-view-title">{t('카운터·타이머 설정')}</h2>
           <section className="counter-global-section"><h3>{t('알림')}</h3>
-            <label className="counter-settings-toggle"><input disabled={saving} type="checkbox" checked={draft.sound} onChange={(event) => changeDraft({ sound: event.currentTarget.checked })} /><Volume2 size={16} />{t('단 완료·작업 알림 소리')}</label>
+            <label className="counter-settings-toggle"><input disabled={saving} type="checkbox" checked={draft.sound} onChange={(event) => changeDraft({ sound: event.currentTarget.checked })} /><Volume2 size={16} />{t('작업 알림 소리')}</label>
             <label className="counter-settings-toggle"><input disabled={saving} type="checkbox" checked={draft.vibration} onChange={(event) => changeDraft({ vibration: event.currentTarget.checked })} /><Vibrate size={16} />{t('진동 알림')}</label>
             <label className="counter-settings-toggle"><input disabled={saving} type="checkbox" checked={draft.preview} onChange={(event) => changeDraft({ preview: event.currentTarget.checked })} /><Bell size={16} />{t('1단 전 미리 알리기')}</label>
           </section>
@@ -665,7 +674,7 @@ function CounterSettings({ view, snapshot, counters, timerLinkMode, onSave, onTi
           </section>
           <p className="counter-settings-note">{t('변경사항은 자동 저장됩니다.')}</p>
         </>}
-        {error && <div className="counter-storage-error" role="alert"><span>{error}</span><button type="button" disabled={saving} onClick={() => { const retry = retryRef.current; if (retry) void runSave(retry) }}>{saving ? t('저장하는 중…') : t('다시 시도')}</button></div>}
+        {error && <div className="counter-storage-error" role="alert"><span>{error}</span>{retryable && <button type="button" disabled={saving} onClick={() => { const retry = retryRef.current; if (retry) void runSave(retry) }}>{saving ? t('저장하는 중…') : t('다시 시도')}</button>}</div>}
       </div>
     </div>
 }
@@ -828,6 +837,8 @@ export default function CounterPanel({
     const outside = (event: PointerEvent) => {
       const target = event.target
       if (!(target instanceof Node) || panelRef.current?.contains(target) || triggerRef.current?.contains(target)) return
+      // 입력하던 값이 창과 함께 사라지지 않도록 먼저 저장을 일으킨다.
+      if (document.activeElement instanceof HTMLElement && panelRef.current?.contains(document.activeElement)) document.activeElement.blur()
       onClose()
     }
     const escape = (event: KeyboardEvent) => {
@@ -848,9 +859,6 @@ export default function CounterPanel({
   const activeBaseId = activeBase?.id
   const currentRow = activeBase?.value ?? 1
   const goalCompleted = activeBase?.goalCompleted === true
-  const alertState = activeBase ? counterAlertState(counters, activeBase.id, snapshot.counterPreviewEnabled === true) : { key: '', messages: [] as string[] }
-  const lastAlertKey = useRef(alertState.key)
-  const pendingAlert = Boolean(alertState.key && snapshot.counterAlertAcknowledged !== alertState.key)
   const activeEditor = counters.find((counter) => counter.id === editingId)
   function closeDirectEditor() {
     restoreEditorFocusRef.current = true
@@ -898,9 +906,17 @@ export default function CounterPanel({
     return deleteCounters([counter.id])
   }
 
+  function copyName(name: string) {
+    const names = new Set(counters.map((item) => item.name))
+    for (let index = 1; ; index += 1) {
+      const candidate = `${name} (${t('복사본')}${index > 1 ? ' ' + index : ''})`
+      if (!names.has(candidate)) return candidate
+    }
+  }
+
   async function duplicateCounter(counter: CounterSnapshot) {
     if (maxCountersForType(counters, counter.kind) >= MAX_COUNTERS_PER_TYPE) return false
-    const copy = duplicateCounterSnapshot(counter, `${counter.name} (${t('복사본')})`)
+    const copy = duplicateCounterSnapshot(counter, copyName(counter.name), linkedCounterRow(counters, counter))
     const next = [...counters, copy]
     const saved = (await onChange(next, '카운터 복제')) !== false
     if (saved) onCounterAdded(copy.id)
@@ -926,38 +942,6 @@ export default function CounterPanel({
   useEffect(() => {
     if (activeBaseId && snapshot.counterMainId !== activeBaseId) onSnapshotUpdate({ counterMainId: activeBaseId })
   }, [activeBaseId, snapshot.counterMainId, onSnapshotUpdate])
-
-  useEffect(() => {
-    if (lastAlertKey.current === alertState.key) return
-    if (!pendingAlert) {
-      lastAlertKey.current = alertState.key
-      return
-    }
-    const latest = snapshot.counterHistory?.at(-1)
-    const expectedCompletedRow = goalCompleted ? currentRow : currentRow - 1
-    const wasJustReached = latest && latest.baseCounterId === activeBase?.id && latest.actualRow === expectedCompletedRow && (latest.label.endsWith('단 완료') || latest.label.endsWith('목표 완료'))
-    if (!wasJustReached) return
-    if (snapshot.counterSoundEnabled === true) {
-      try {
-        const Context = window.AudioContext
-        if (Context) {
-          const context = new Context()
-          const oscillator = context.createOscillator()
-          const gain = context.createGain()
-          oscillator.frequency.value = 660
-          gain.gain.setValueAtTime(0.06, context.currentTime)
-          gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.12)
-          oscillator.connect(gain)
-          gain.connect(context.destination)
-          oscillator.start()
-          oscillator.stop(context.currentTime + 0.12)
-          oscillator.onended = () => { void context.close() }
-        }
-      } catch { /* Sound is a best-effort local alert. */ }
-    }
-    if (snapshot.counterVibrationEnabled === true && typeof navigator.vibrate === 'function') navigator.vibrate(80)
-    lastAlertKey.current = alertState.key
-  }, [alertState.key, pendingAlert, activeBase?.id, currentRow, goalCompleted, snapshot.counterHistory, snapshot.counterSoundEnabled, snapshot.counterVibrationEnabled])
 
   useLayoutEffect(() => {
     const panel = panelRef.current

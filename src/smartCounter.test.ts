@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { advanceLinkedCounters, counterAlertState, counterSideForRow, createCounter, createDefaultCounters, duplicateCounterSnapshot, findCounterRewindCheckpoint, guidePositionForRow, isCounterSnapshots, isCurrentCounterSnapshots, isLegacyCounterSnapshots, maxCountersForType, nextPatternAlertRow, normalizeCounterSnapshots, patternRowAfterCompletion, progressGuideForCounter, reanchorProgressGuideForCounter, repeatCounterProgress, repeatCounterStepBlock, restoreCounterGroup, setCounterGroupRow, setPatternCounterStartRow, shouldPlayCounterTaskSound, stepAuxiliaryCounter, stepRepeatCounter, taskCounterCurrent, taskSchedule, type RepeatCounterStepBlockReason } from './smartCounter'
+import { advanceLinkedCounters, applyTaskSettings, counterProgressState, counterAlertState, counterSideForRow, createCounter, createDefaultCounters, duplicateCounterSnapshot, findCounterRewindCheckpoint, guidePositionForRow, isCounterSnapshots, isCurrentCounterSnapshots, isLegacyCounterSnapshots, maxCountersForType, normalizeCounterSnapshots, progressGuideForCounter, reanchorProgressGuideForCounter, repeatCounterProgress, repeatCounterStepBlock, setCounterGroupRow, setPatternCounterStartRow, stepAuxiliaryCounter, stepRepeatCounter, taskSchedule, type RepeatCounterStepBlockReason, applyRepeatSettings } from './smartCounter'
 import type { CounterSnapshot, ProgressGuide } from './types'
 
 describe('counter model', () => {
@@ -122,7 +122,6 @@ describe('counter model', () => {
     expect(stepAuxiliaryCounter(up.counters, 'base', -1).counters).toMatchObject([{ value: 1 }, { value: 0 }])
     expect(stepAuxiliaryCounter([base, repeat], 'base', -1).blocked).toBe('minimum')
     expect(duplicateCounterSnapshot(base, '복사본').value).toBe(1)
-    expect([0, 1, 4].map((completedCount) => taskCounterCurrent({ ...createCounter('task'), completedCount }))).toEqual([1, 2, 4])
   })
 
   it('migrates old repeat and task data without losing counts or work records', () => {
@@ -146,14 +145,6 @@ describe('counter model', () => {
     const task = { ...createCounter('task'), firstTaskRow: 4, interval: 6, total: 4, nextTaskRow: 4 }
     expect(taskSchedule(task)).toEqual([4, 10, 16, 22])
     expect(normalizeCounterSnapshots([{ ...task, nextTaskRow: 7 }])[0].nextTaskRow).toBe(7)
-  })
-
-  it('starts a pattern at its configured row and keeps its cycle independent', () => {
-    const pattern = { ...createCounter('pattern'), startRow: 5, repeatLength: 4, currentRow: 4, patternRow: 1 }
-    expect(patternRowAfterCompletion(pattern, 4)).toBe(1)
-    expect(patternRowAfterCompletion(pattern, 5)).toBe(2)
-    expect(patternRowAfterCompletion({ ...pattern, patternRow: 4 }, 8)).toBe(1)
-    expect(patternRowAfterCompletion({ ...pattern, patternRow: 3 }, 2)).toBe(3)
   })
 
   it('advances only one linked group and completes work only on its scheduled row', () => {
@@ -265,14 +256,6 @@ describe('counter model', () => {
     expect(moved.markerProgress).toBeUndefined()
   })
 
-  it('plays one task sound only for the matching completed row entry', () => {
-    const history = { id: 'entry-2', label: '몸판 · 24단 완료', counters: [], guides: [], actualRow: 24, savedAt: 2 }
-    expect(shouldPlayCounterTaskSound(history, '몸판', 25, 'entry-1', 24)).toBe(true)
-    expect(shouldPlayCounterTaskSound(history, '몸판', 25, 'entry-2', 24)).toBe(false)
-    expect(shouldPlayCounterTaskSound(history, '소매', 25, 'entry-1', 24)).toBe(false)
-    expect(shouldPlayCounterTaskSound({ ...history, label: '단 되돌아가기' }, '몸판', 25, 'entry-1', 24)).toBe(false)
-  })
-
   it('acknowledges the due auxiliary alert on the next row action while keeping later alerts distinct', () => {
     const base = { ...createCounter('simple'), id: 'base', value: 5, unit: 'row' as const }
     const pattern = { ...createCounter('pattern'), id: 'pattern', linkedToId: 'base', currentRow: 5, patternRow: 5, startRow: 1, repeatLength: 5 }
@@ -318,9 +301,7 @@ describe('counter model', () => {
   it('restores repeat counters as members of the linked general-row group', () => {
     const base = { ...createCounter('simple'), id: 'base', value: 5, unit: 'row' as const }
     const repeat = { ...createCounter('repeat'), id: 'repeat', repeatLinkedToId: 'base', value: 5 }
-    const savedBase = { ...base, value: 4 }
-    const savedRepeat = { ...repeat, value: 4 }
-    expect(restoreCounterGroup([base, repeat], [savedBase, savedRepeat], 'base')).toMatchObject([
+    expect(setCounterGroupRow([base, repeat], 'base', 4)).toMatchObject([
       { id: 'base', value: 4 },
       { id: 'repeat', value: 4 },
     ])
@@ -341,7 +322,13 @@ describe('counter model', () => {
     expect(counterSideForRow(base, 35)).toBe('ws')
     expect(counterSideForRow({ ...base, goalRow: null, firstSide: 'ws' }, 1)).toBe('ws')
     expect(counterSideForRow({ ...base, knittingMode: 'round', firstSide: 'ws', goalFinalSide: 'ws' }, 35)).toBe('rs')
-    expect([6, 14, 22, 30].map((row) => nextPatternAlertRow(pattern, row))).toEqual([6, 14, 22, 30])
+    let counters: CounterSnapshot[] = [{ ...base, value: 1, goalRow: null }, { ...pattern, linkedToId: 'base', patternAlertEnabled: true }]
+    const alertRows: number[] = []
+    for (let row = 1; row <= 30; row += 1) {
+      if (counterAlertState(counters, 'base').alerts.length) alertRows.push(row)
+      counters = advanceLinkedCounters(counters, 'base', row)
+    }
+    expect(alertRows).toEqual([6, 14, 22, 30])
   })
 
   it('rephases the displayed pattern row when the first pattern row changes after progress', () => {
@@ -349,7 +336,7 @@ describe('counter model', () => {
     const pattern = { ...createCounter('pattern'), id: 'pattern', linkedToId: 'base', currentRow: 60, patternRow: 3, value: 3, startRow: 2, repeatLength: 8 }
     const stalePattern = { ...pattern, startRow: 4 }
     expect(stalePattern.patternRow).toBe(3)
-    expect(counterAlertState([base, stalePattern], 'base').alerts).toMatchObject([{ counterId: 'pattern' }])
+    expect(counterAlertState([base, stalePattern], 'base').alerts).toEqual([])
 
     const updatedPattern = setPatternCounterStartRow(stalePattern, 4)
 
@@ -387,7 +374,7 @@ describe('counter model', () => {
     expect(due.alerts.map(({ counterId }) => counterId)).toEqual(['pattern', 'task', 'increase'])
   })
 
-  it('finds an exact rewind checkpoint for one base and restores only that group', () => {
+  it('finds an exact rewind checkpoint for one base', () => {
     const base = { ...createCounter('simple'), id: 'base', name: '몸판', value: 25, unit: 'row' as const }
     const pattern = { ...createCounter('pattern'), id: 'pattern', linkedToId: 'base', currentRow: 25 }
     const other = { ...createCounter('simple'), id: 'other', name: '소매', value: 9, unit: 'row' as const }
@@ -399,8 +386,157 @@ describe('counter model', () => {
     expect(findCounterRewindCheckpoint([checkpoint, correction], [base, pattern, other], 'base', 24)).toBeUndefined()
     const nextCheckpoint = { ...checkpoint, id: 'row-25', label: '몸판 · 25단 완료', counters: [base, pattern, other], actualRow: 25 }
     expect(findCounterRewindCheckpoint([checkpoint, correction, nextCheckpoint], [{ ...base, value: 26 }, pattern, other], 'base', 25)).toBe(nextCheckpoint)
-    const restored = restoreCounterGroup([base, pattern, other], [checkpointBase, checkpointPattern, other], 'base')
-    expect(restored).toMatchObject([{ id: 'base', value: 24 }, { id: 'pattern', currentRow: 24, patternRow: 4 }, { id: 'other', value: 9 }])
     expect(findCounterRewindCheckpoint([checkpoint], [base, pattern, other], 'other', 24)).toBeUndefined()
+  })
+
+  describe('linked counters follow the main row', () => {
+    const main = (value: number, extra: Partial<CounterSnapshot> = {}): CounterSnapshot => ({ ...createCounter('simple', '메인'), id: 'main', value, ...extra })
+    const decrease = (extra: Partial<CounterSnapshot> = {}): CounterSnapshot => ({ ...createCounter('task', '줄임'), id: 'task', linkedToId: 'main', firstTaskRow: 4, nextTaskRow: 4, interval: 4, total: 8, ...extra })
+    const knit = (counters: CounterSnapshot[], rows: number) => { for (let index = 0; index < rows; index += 1) counters = advanceLinkedCounters(counters, 'main', counters[0].value); return counters }
+    const progress = (counters: CounterSnapshot[], id = 'task') => counterProgressState(counters, counters.find((counter) => counter.id === id)!)
+    const task = (counters: CounterSnapshot[]) => counters.find((counter) => counter.id === 'task')!
+
+    it('counts finished work instead of the round being waited for', () => {
+      let counters = [main(1), decrease()]
+      expect(progress(counters)).toEqual({ kind: 'task', phase: 'next', row: 4, completed: 0, total: 8 })
+      counters = knit(counters, 3)
+      expect(progress(counters)).toMatchObject({ phase: 'now', row: 4, completed: 0 })
+      counters = knit(counters, 1)
+      expect(progress(counters)).toMatchObject({ phase: 'next', row: 8, completed: 1 })
+      counters = knit(counters, 27)
+      expect(progress(counters)).toMatchObject({ phase: 'now', row: 32, completed: 7 })
+      counters = knit(counters, 1)
+      expect(progress(counters)).toMatchObject({ phase: 'complete', completed: 8 })
+      expect(task(knit(counters, 20)).completedCount).toBe(8)
+    })
+
+    it('never waits for a row that is already behind', () => {
+      const added = applyTaskSettings(decrease(), undefined, 10)
+      expect(added).toMatchObject({ completedCount: 2, nextTaskRow: 12, currentRow: 10 })
+      expect(task(knit([main(10), added], 23))).toMatchObject({ completedCount: 8 })
+      // 이전 버전에서 멈춰 저장된 카운터도 다음 작업 단부터 다시 센다.
+      expect(task(knit([main(10), decrease({ currentRow: 10 })], 3))).toMatchObject({ completedCount: 1, nextTaskRow: 16 })
+      const more = applyTaskSettings({ ...task(knit([main(1), decrease()], 35)), total: 10 }, decrease(), 36)
+      expect(more).toMatchObject({ completedCount: 8, nextTaskRow: 36 })
+      expect(duplicateCounterSnapshot(added, '복사본', 10)).toMatchObject({ completedCount: 2, nextTaskRow: 12 })
+    })
+
+    it('recalculates the schedule when its first row or interval is corrected', () => {
+      const before = task(knit([main(1), decrease()], 9))
+      expect(applyTaskSettings({ ...before, firstTaskRow: 5 }, before, 10)).toMatchObject({ completedCount: 2, nextTaskRow: 13 })
+      expect(applyTaskSettings({ ...before, interval: 6 }, before, 10)).toMatchObject({ completedCount: 1, nextTaskRow: 10 })
+      expect(applyTaskSettings({ ...before, name: '새 이름' }, before, 10)).toMatchObject({ completedCount: 2, nextTaskRow: 12 })
+    })
+
+    it('gives the same result for typed rows and for going back', () => {
+      const typed = setCounterGroupRow([main(1), decrease()], 'main', 20)
+      expect(task(typed)).toMatchObject({ completedCount: 4, nextTaskRow: 20 })
+      expect(task(knit(typed, 13))).toMatchObject({ completedCount: 8 })
+      const there = setCounterGroupRow(setCounterGroupRow(typed, 'main', 1), 'main', 20)
+      expect(task(there)).toMatchObject({ completedCount: 4, nextTaskRow: 20 })
+      for (let rows = 0; rows <= 40; rows += 1) {
+        const counters = knit([main(1), decrease()], rows)
+        const back = setCounterGroupRow(knit(counters, 7), 'main', rows + 1)
+        expect(progress(back)).toEqual(progress(counters))
+      }
+    })
+
+    it('keeps going after a task is undone and lets it be made up later', () => {
+      const counters = knit([main(1), decrease()], 4)
+      const undone = stepAuxiliaryCounter(counters, 'task', -1).counters
+      expect(progress(undone)).toMatchObject({ completed: 0, row: 8 })
+      expect(task(stepAuxiliaryCounter(undone, 'task', 1).counters)).toMatchObject({ completedCount: 1, nextTaskRow: 8 })
+      expect(task(knit(undone, 4))).toMatchObject({ completedCount: 1, nextTaskRow: 12 })
+    })
+
+    it('does not count a task twice or past its total', () => {
+      const last = stepAuxiliaryCounter(knit([main(1), decrease()], 31), 'task', 1).counters
+      expect(task(last).completedCount).toBe(8)
+      expect(task(knit(last, 3)).completedCount).toBe(8)
+      expect(task(stepAuxiliaryCounter(last, 'task', -1).counters)).toMatchObject({ completedCount: 7, nextTaskRow: 32 })
+    })
+
+    it('keeps settings of members and the member list when the main row goes back', () => {
+      const back = setCounterGroupRow([main(5), decrease({ name: '새 이름', completedCount: 1, nextTaskRow: 8, taskRecords: [{ row: 4, status: 'done' }] })], 'main', 4)
+      expect(back).toMatchObject([{ value: 4 }, { name: '새 이름', completedCount: 0, nextTaskRow: 4 }])
+    })
+
+    it('starts linked repeats at their first row and survives typing back and forth', () => {
+      const repeat = { ...createCounter('repeat'), id: 'repeat', repeatStartRow: 5, repeatEndRow: 8, repeatTarget: 3, repeatLinkedToId: 'main' }
+      const waiting = [main(1), repeat]
+      expect(progress(waiting, 'repeat')).toEqual({ kind: 'waiting', row: 5 })
+      expect(knit(waiting, 4)[1].value).toBe(0)
+      expect(progress(knit(waiting, 5), 'repeat')).toMatchObject({ row: 6, current: 1 })
+      expect(progress(knit(waiting, 16), 'repeat')).toMatchObject({ row: null, current: 3 })
+      const passed = knit(waiting, 20)
+      expect(progress(setCounterGroupRow(passed, 'main', 17), 'repeat')).toMatchObject({ row: null })
+      expect(progress(setCounterGroupRow(passed, 'main', 16), 'repeat')).toMatchObject({ row: 8, current: 3 })
+      const midway = { ...repeat, repeatStartRow: 1, repeatEndRow: 2, repeatTarget: 9, value: 5 }
+      expect(setCounterGroupRow(setCounterGroupRow([main(11), midway], 'main', 1), 'main', 11)[1].value).toBe(5)
+      expect(isCurrentCounterSnapshots(normalizeCounterSnapshots(setCounterGroupRow([main(11), midway], 'main', 1)))).toBe(true)
+    })
+
+    it('alerts on the pattern row that is shown, with the written instruction', () => {
+      const pattern: CounterSnapshot = { ...createCounter('pattern', '꽈배기'), id: 'pattern', linkedToId: 'main', repeatLength: 8, startRow: 5, instructions: [{ id: 'cross', row: 4, message: '왼쪽으로 교차' }] }
+      expect(progress([main(1), pattern], 'pattern')).toEqual({ kind: 'waiting', row: 5 })
+      const shifted = stepAuxiliaryCounter(knit([main(1), pattern], 5), 'pattern', 1).counters
+      expect(progress(shifted, 'pattern')).toMatchObject({ row: 3 })
+      expect(progress(setCounterGroupRow(shifted, 'main', 7), 'pattern')).toMatchObject({ row: 4 })
+      expect(counterAlertState(knit(shifted, 1), 'main').messages).toEqual(['꽈배기 · 왼쪽으로 교차'])
+      expect(counterAlertState(knit(shifted, 6), 'main').messages).toEqual(['꽈배기 · 무늬 반복 단이에요.'])
+    })
+
+    it('unlocks a finished goal when the row is changed', () => {
+      const finished = [main(10, { goalRow: 10, goalCompleted: true }), decrease({ completedCount: 2, nextTaskRow: 12, currentRow: 11, taskRecords: [{ row: 4, status: 'done' }, { row: 8, status: 'done' }] })]
+      expect(setCounterGroupRow(finished, 'main', 10)[0]).toMatchObject({ value: 10, goalCompleted: false })
+      expect(setCounterGroupRow(finished, 'main', 8)).toMatchObject([{ value: 8, goalCompleted: false }, { completedCount: 1, nextTaskRow: 8 }])
+      expect(duplicateCounterSnapshot(finished[0], '복사본').goalCompleted).toBe(false)
+    })
+
+    it('moves the group of a row counter that is not the main one', () => {
+      const other = [main(3), decrease()]
+      expect(stepAuxiliaryCounter(stepAuxiliaryCounter(other, 'main', 1).counters, 'main', 1).counters).toMatchObject([{ value: 5 }, { completedCount: 1, nextTaskRow: 8 }])
+    })
+
+    it('gives a linked repeat the same place for the same main row', () => {
+      const main = { ...createCounter('simple'), value: 12 }
+      const added = applyRepeatSettings({ ...createCounter('repeat'), repeatLinkedToId: main.id, repeatStartRow: 5, repeatEndRow: 6, repeatTarget: 5 }, undefined, 12)
+      const state = (items: CounterSnapshot[]) => counterProgressState(items, items[1])
+      expect(state([main, added])).toEqual({ kind: 'repeat', row: 6, current: 4, target: 5 })
+      const back = setCounterGroupRow([main, added], main.id, 4)
+      expect(state(back)).toEqual({ kind: 'waiting', row: 5 })
+      expect(state(setCounterGroupRow(back, main.id, 12))).toEqual(state([main, added]))
+      const moved = applyRepeatSettings({ ...added, repeatStartRow: 8, repeatEndRow: 9 }, added, 12)
+      expect(state([main, moved])).toEqual({ kind: 'repeat', row: 8, current: 3, target: 5 })
+      expect(state(setCounterGroupRow([main, moved], main.id, 8))).toEqual({ kind: 'repeat', row: 8, current: 1, target: 5 })
+      expect(state(setCounterGroupRow([main, moved], main.id, 7))).toEqual({ kind: 'waiting', row: 8 })
+    })
+
+    it('takes back a task finished on the current row when the main row goes back', () => {
+      const main = { ...createCounter('simple'), value: 1 }
+      const task = { ...createCounter('task'), linkedToId: main.id, firstTaskRow: 4, interval: 4, total: 8, nextTaskRow: 4 }
+      const done = stepAuxiliaryCounter(setCounterGroupRow([main, task], main.id, 8), task.id, 1).counters
+      expect(done[1]).toMatchObject({ completedCount: 2, nextTaskRow: 12 })
+      expect(setCounterGroupRow(done, main.id, 7)[1]).toMatchObject({ completedCount: 1, nextTaskRow: 8 })
+      expect(setCounterGroupRow(done, main.id, 1)[1]).toMatchObject({ completedCount: 0, nextTaskRow: 4 })
+      expect(setCounterGroupRow(done, main.id, 9)[1]).toMatchObject({ completedCount: 2, nextTaskRow: 12 })
+    })
+
+    it('steps down from the shown count after the total is lowered', () => {
+      const main = { ...createCounter('simple'), value: 13 }
+      const task = applyTaskSettings({ ...createCounter('task'), linkedToId: main.id, firstTaskRow: 4, interval: 4, total: 8 }, undefined, 13)
+      const lowered = applyTaskSettings({ ...task, total: 2 }, task, 13)
+      expect(stepAuxiliaryCounter([main, lowered], task.id, -1).counters[1].completedCount).toBe(1)
+      expect(applyTaskSettings({ ...lowered, total: 8 }, lowered, 13).completedCount).toBe(3)
+    })
+
+    it('finds the next task again when linked to a counter that is further back', () => {
+      const task = { ...createCounter('task'), linkedToId: 'old', firstTaskRow: 4, interval: 4, total: 8, completedCount: 2, value: 2, nextTaskRow: 28, taskRecords: [{ row: 4, status: 'done' as const }, { row: 8, status: 'done' as const }] }
+      expect(applyTaskSettings({ ...task, linkedToId: 'new' }, task, 1)).toMatchObject({ completedCount: 2, nextTaskRow: 12 })
+    })
+
+    it('stops at the last row without hanging', () => {
+      expect(task(advanceLinkedCounters([main(9999), decrease({ nextTaskRow: 9996, interval: 9 })], 'main', 9999))).toMatchObject({ nextTaskRow: 9999 })
+    })
   })
 })

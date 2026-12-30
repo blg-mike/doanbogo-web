@@ -140,8 +140,10 @@ export default function PatternGuideSheet({ documentId, guide, counters, mainCou
     else setMessage(t('단별 안내를 저장하지 못했어요. 입력은 그대로 두었으니 다시 시도해 주세요.'))
   }
 
-  const counterSelect = counters.length > 1 && <label className="pattern-sheet-field">{t('연결할 카운터')}
-    <select value={counterId} disabled={saving} onChange={(event) => setCounterId(event.currentTarget.value)}>{counters.map((counter) => <option key={counter.id} value={counter.id}>{counterLabel(counter)}</option>)}</select>
+  // 단 번호를 옮길 수 있는 단 카운터만 고른다. 이미 연결된 카운터는 그대로 보여 준다.
+  const rowCounters = counters.filter((counter) => counter.kind === 'simple' && !counter.linkedToId || counter.id === counterId)
+  const counterSelect = rowCounters.length > 1 && <label className="pattern-sheet-field">{t('연결할 카운터')}
+    <select value={counterId} disabled={saving} onChange={(event) => setCounterId(event.currentTarget.value)}>{rowCounters.map((counter) => <option key={counter.id} value={counter.id}>{counterLabel(counter)}</option>)}</select>
   </label>
 
   return createPortal(<div className="pattern-sheet-backdrop" onPointerDown={(event) => { if (event.target === event.currentTarget && !saving) close() }}>

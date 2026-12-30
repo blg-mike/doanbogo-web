@@ -3,7 +3,6 @@ import { guideRowPosition } from './progressLines'
 import { guideGeometryForRotation } from './focusGeometry'
 import { DEFAULT_COUNTER_COLORS } from './designTokens'
 
-export const COUNTER_COUNT = 5
 export const MAX_COUNTER_ROW = 9999
 export const MAX_COUNTER_TASK_RULES = 10
 export const MAX_COUNTERS_PER_TYPE = 5
@@ -219,6 +218,7 @@ function normalizeNewCounter(value: unknown): CounterSnapshot | null {
       repeatStartRow,
       repeatEndRow,
       repeatTarget,
+      ...(Number.isSafeInteger(value.repeatRowOffset) && value.repeatRowOffset !== 0 ? { repeatRowOffset: integer(value.repeatRowOffset, 0, -MAX_COUNTER_ROW) } : {}),
       ...(typeof value.repeatLinkedToId === 'string' ? { repeatLinkedToId: value.repeatLinkedToId.slice(0, 100) } : {}),
     }
   }
@@ -259,9 +259,144 @@ export function repeatCounterProgress(counter: CounterSnapshot) {
   return { startRow, endRow, target, rangeLength, totalRows, completedRows, completedRepeats: Math.floor(completedRows / rangeLength), currentRepeat: Math.min(target, Math.floor(completedRows / rangeLength) + 1), nextRow: complete ? null : startRow + completedRows % rangeLength, complete }
 }
 
-/** 줄임·늘림 카운터에 표시하는 1부터 세는 현재 회차. 목표 회차를 넘지 않는다. */
-export function taskCounterCurrent(counter: CounterSnapshot) {
-  return Math.max(1, Math.min(counter.total ?? 1, (counter.completedCount ?? 0) + 1))
+/** 연결된 카운터가 따르는 지금 뜨는 단. 목표 단까지 끝냈으면 그다음 단으로 본다. */
+export function linkedCounterRow(counters: CounterSnapshot[], counter: CounterSnapshot) {
+  const baseId = counter.kind === 'repeat' ? counter.repeatLinkedToId : counter.linkedToId
+  const base = baseId ? counters.find((item) => item.id === baseId && item.kind === 'simple') : undefined
+  return base ? groupRow(base) : undefined
+}
+
+function groupRow(base: CounterSnapshot) {
+  return base.goalCompleted ? base.value + 1 : base.value
+}
+
+export type CounterProgressState =
+  | { kind: 'count'; value: number }
+  | { kind: 'waiting'; row: number }
+  | { kind: 'pattern'; row: number; length: number }
+  | { kind: 'task'; phase: 'next' | 'now' | 'complete'; row: number; completed: number; total: number }
+  | { kind: 'repeat'; row: number | null; current: number; target: number }
+
+/** 푸터·목록·설정이 함께 쓰는 진행 상태. 줄임·늘림은 실제로 끝낸 횟수만 센다. */
+export function counterProgressState(counters: CounterSnapshot[], counter: CounterSnapshot): CounterProgressState {
+  const row = linkedCounterRow(counters, counter)
+  if (counter.kind === 'pattern') {
+    if (row !== undefined && row < (counter.startRow ?? 1)) return { kind: 'waiting', row: counter.startRow ?? 1 }
+    return { kind: 'pattern', row: counter.patternRow ?? 1, length: counter.repeatLength ?? 1 }
+  }
+  if (counter.kind === 'repeat') {
+    const progress = repeatCounterProgress(counter)!
+    if (row !== undefined && !counter.value && row < progress.startRow) return { kind: 'waiting', row: progress.startRow }
+    return { kind: 'repeat', row: progress.nextRow, current: progress.currentRepeat, target: progress.target }
+  }
+  if (counter.kind === 'task') {
+    const total = counter.total ?? 1
+    const completed = Math.min(total, counter.completedCount ?? 0)
+    const next = settleTask(counter, row).nextTaskRow ?? 1
+    return { kind: 'task', phase: completed >= total ? 'complete' : next === row ? 'now' : 'next', row: next, completed, total }
+  }
+  return { kind: 'count', value: counter.value }
+}
+
+type TaskRecords = NonNullable<CounterSnapshot['taskRecords']>
+
+function withTaskProgress(counter: CounterSnapshot, completed: number, nextTaskRow: number, taskRecords: TaskRecords): CounterSnapshot {
+  return { ...counter, value: completed, completedCount: completed, nextTaskRow: Math.max(1, Math.min(MAX_COUNTER_ROW, nextTaskRow)), taskRecords: taskRecords.slice(-MAX_COUNTER_TASK_OCCURRENCES) }
+}
+
+/** 이미 기록했거나 지나간 단을 건너뛰어 다음 작업 단을 맞춘다. */
+function settleTask(counter: CounterSnapshot, row?: number): CounterSnapshot {
+  if (counter.kind !== 'task' || (counter.completedCount ?? 0) >= (counter.total ?? 1)) return counter
+  const interval = counter.interval ?? 1
+  const recorded = new Set((counter.taskRecords ?? []).map((item) => item.row))
+  let next = counter.nextTaskRow ?? counter.firstTaskRow ?? 1
+  while (recorded.has(next) || row !== undefined && next < row) next += interval
+  return { ...counter, nextTaskRow: Math.min(MAX_COUNTER_ROW, next) }
+}
+
+/** 연결된 단이 from에서 to로 바뀔 때 지나온 작업은 완료로, 되돌아간 작업은 아직 안 한 것으로 맞춘다. */
+function moveTaskCounter(counter: CounterSnapshot, from: number, to: number): CounterSnapshot {
+  const interval = counter.interval ?? 1
+  const total = counter.total ?? 1
+  let records = [...(counter.taskRecords ?? [])]
+  let completed = counter.completedCount ?? 0
+  let next = counter.nextTaskRow ?? counter.firstTaskRow ?? 1
+  if (to < from) {
+    // 지금 서 있던 단에서 끝낸 작업도 다시 뜨게 되므로 함께 뺀다. 더 앞 단을 미리 끝낸 기록은 둔다.
+    const removed = records.filter((item) => item.row >= to && item.row <= from)
+    records = records.filter((item) => item.row < to || item.row > from)
+    completed = Math.max(0, completed - removed.filter((item) => item.status === 'done').length)
+    const earliest = Math.max(counter.firstTaskRow ?? 1, to)
+    while (next - interval >= earliest) next -= interval
+    next = Math.min(next, ...removed.map((item) => item.row))
+  } else {
+    const recorded = new Set(records.map((item) => item.row))
+    let last = next
+    while (completed < total && next < to) {
+      if (next >= from && !recorded.has(next)) {
+        records.push({ row: next, status: 'done' })
+        completed += 1
+      }
+      last = next
+      next += interval
+    }
+    if (completed >= total) next = last
+  }
+  return { ...settleTask(withTaskProgress(counter, completed, next, records), to), currentRow: to }
+}
+
+/** 시작 단·간격·횟수 설정을 진행 상태에 반영한다. row가 있으면 이미 지난 작업 단을 완료로 센다. */
+export function applyTaskSettings(counter: CounterSnapshot, previous?: CounterSnapshot, row?: number): CounterSnapshot {
+  if (counter.kind !== 'task') return counter
+  const first = counter.firstTaskRow ?? 1
+  const interval = counter.interval ?? 1
+  if (previous && previous.firstTaskRow === counter.firstTaskRow && previous.interval === counter.interval) {
+    if (row !== undefined && previous.linkedToId !== counter.linkedToId) return alignCounterToRow(counter, row)
+    const settled = settleTask(counter, row)
+    return row === undefined ? settled : { ...settled, currentRow: row }
+  }
+  if (row !== undefined) return moveTaskCounter(withTaskProgress(counter, 0, first, []), 1, row)
+  const completed = Math.min(counter.total ?? 1, counter.completedCount ?? 0)
+  return withTaskProgress(counter, completed, first + interval * completed, Array.from({ length: completed }, (_, index) => ({ row: first + interval * index, status: 'done' as const })).filter((item) => item.row <= MAX_COUNTER_ROW))
+}
+
+/** 단 카운터에 새로 연결할 때 현재 횟수는 두고 위치만 맞춘다. */
+export function alignCounterToRow(counter: CounterSnapshot, row: number): CounterSnapshot {
+  if (counter.kind === 'pattern') return { ...counter, currentRow: row }
+  if (counter.kind === 'repeat') return moveRepeatCounter(counter, row, row)
+  if (counter.kind !== 'task') return counter
+  // 다른 기준에서 멀리 가 있던 다음 작업 단은 새 기준의 단부터 다시 찾는다.
+  const interval = counter.interval ?? 1
+  const first = counter.firstTaskRow ?? 1
+  const nextTaskRow = first + Math.max(0, Math.ceil((row - first) / interval)) * interval
+  return { ...settleTask({ ...counter, nextTaskRow }, row), currentRow: row }
+}
+
+/** 반복 범위 설정을 진행 상태에 반영한다. 연결된 반복은 기준 단에서 지나온 단을 센다. */
+export function applyRepeatSettings(counter: CounterSnapshot, previous?: CounterSnapshot, row?: number): CounterSnapshot {
+  if (counter.kind !== 'repeat' || row === undefined) return counter
+  if (previous && previous.repeatStartRow === counter.repeatStartRow && previous.repeatEndRow === counter.repeatEndRow) return alignCounterToRow(counter, row)
+  return moveRepeatCounter({ ...counter, value: 0, repeatRowOffset: undefined }, 1, row)
+}
+
+function moveRepeatCounter(counter: CounterSnapshot, from: number, to: number): CounterSnapshot {
+  const progress = repeatCounterProgress(counter)
+  if (!progress) return counter
+  const offset = counter.repeatRowOffset ?? 0
+  const started = counter.value > 0 || offset !== 0
+  // 아직 시작하지 않은 반복은 시작 단에 닿을 때부터 센다.
+  if (!started && to <= Math.max(from, progress.startRow)) return counter
+  const reached = counter.value + offset + to - (started ? from : Math.max(from, progress.startRow))
+  const value = Math.max(0, Math.min(progress.totalRows, reached))
+  return { ...counter, value, repeatRowOffset: reached - value || undefined }
+}
+
+function movePatternCounter(counter: CounterSnapshot, from: number, to: number): CounterSnapshot {
+  const start = counter.startRow ?? 1
+  const length = counter.repeatLength ?? 1
+  const offset = to < start ? 0 : from < start ? to - start : (counter.patternRow ?? 1) - 1 + to - from
+  const patternRow = ((offset % length) + length) % length + 1
+  return { ...counter, currentRow: to, patternRow, value: patternRow }
 }
 
 export type RepeatCounterStepBlockReason = 'missing' | 'minimum' | 'complete' | 'missing-base' | 'base-complete' | 'base-limit'
@@ -283,13 +418,19 @@ export function stepRepeatCounter(counters: CounterSnapshot[], counterId: string
   if (!repeat || repeat.kind !== 'repeat') return { counters, blocked: 'missing' }
   const blocked = repeatCounterStepBlock(counters, counterId, direction)
   if (blocked) return { counters, blocked }
-  if (direction < 0) return { counters: counters.map((counter) => counter.id === repeat.id ? { ...counter, value: counter.value - 1 } : counter), blocked: null }
+  if (direction < 0) return { counters: counters.map((counter) => counter.id === repeat.id ? { ...counter, value: counter.value - 1, repeatRowOffset: undefined } : counter), blocked: null }
   return {
     counters: counters.map((counter) => counter.id === repeat.id
       ? { ...counter, value: counter.value + 1 }
       : counter.id === repeat.repeatLinkedToId && counter.kind === 'simple' ? { ...counter, value: counter.value + 1 } : counter),
     blocked: null,
   }
+}
+
+function trimDoneRecords(records: TaskRecords, excess: number): TaskRecords {
+  if (excess <= 0) return [...records]
+  const removed = new Set(records.filter((item) => item.status === 'done').sort((a, b) => b.row - a.row).slice(0, excess))
+  return records.filter((item) => !removed.has(item))
 }
 
 export function stepAuxiliaryCounter(counters: CounterSnapshot[], counterId: string, direction: -1 | 1) {
@@ -299,14 +440,9 @@ export function stepAuxiliaryCounter(counters: CounterSnapshot[], counterId: str
     if (direction < 0 && selected.value <= 1) return { counters, blocked: 'minimum' as const }
     const value = Math.min(MAX_COUNTER_ROW, selected.value + direction)
     if (value === selected.value) return { counters, blocked: 'maximum' as const }
-    return {
-      counters: counters.map((counter) => {
-        if (counter.id === selected.id) return { ...counter, value }
-        const progress = counter.kind === 'repeat' && counter.repeatLinkedToId === selected.id ? repeatCounterProgress(counter) : null
-        return progress ? { ...counter, value: Math.max(0, Math.min(progress.totalRows, counter.value + direction)) } : counter
-      }),
-      blocked: null,
-    }
+    // 다른 카운터가 함께 진행하는 단 카운터는 묶음 전체를 옮긴다.
+    if (!selected.linkedToId && selected.unit === 'row') return { counters: setCounterGroupRow(counters, selected.id, value), blocked: null }
+    return { counters: counters.map((counter) => counter.id === selected.id ? { ...counter, value } : counter), blocked: null }
   }
   if (selected.kind === 'pattern') {
     const length = selected.repeatLength ?? 1
@@ -314,157 +450,88 @@ export function stepAuxiliaryCounter(counters: CounterSnapshot[], counterId: str
     const patternRow = direction > 0 ? current % length + 1 : (current - 2 + length) % length + 1
     return { counters: counters.map((counter) => counter.id === selected.id ? { ...counter, value: patternRow, patternRow } : counter), blocked: null }
   }
-  const completedCount = selected.completedCount ?? 0
+  const completedCount = Math.min(selected.total ?? 1, selected.completedCount ?? 0)
+  const mainRow = linkedCounterRow(counters, selected)
+  // 총 횟수를 끝낸 횟수보다 줄였다면 넘치는 완료 기록은 뒤에서부터 뺀다.
+  const records = trimDoneRecords(selected.taskRecords ?? [], (selected.completedCount ?? 0) - completedCount)
+  const interval = selected.interval ?? 1
+  const replace = (next: CounterSnapshot) => ({ counters: counters.map((counter) => counter.id === selected.id ? next : counter), blocked: null })
   if (direction > 0) {
     if (completedCount >= (selected.total ?? 0)) return { counters, blocked: 'maximum' as const }
-    const row = selected.nextTaskRow ?? selected.firstTaskRow ?? 1
-    const taskRecords = [...(selected.taskRecords ?? [])]
-    const existing = taskRecords.findIndex((item) => item.row === row)
-    if (existing >= 0) taskRecords[existing] = { row, status: 'done' }
-    else taskRecords.push({ row, status: 'done' })
-    const nextCompleted = completedCount + 1
-    return {
-      counters: counters.map((counter) => counter.id === selected.id ? {
-        ...counter,
-        value: nextCompleted,
-        completedCount: nextCompleted,
-        nextTaskRow: nextCompleted < (selected.total ?? 0) ? Math.min(MAX_COUNTER_ROW, row + (selected.interval ?? 1)) : row,
-        taskRecords: taskRecords.slice(-MAX_COUNTER_TASK_OCCURRENCES),
-      } : counter),
-      blocked: null,
+    const settled = settleTask(selected, mainRow)
+    let row = settled.nextTaskRow ?? 1
+    // 지난 단에서 못 한 작업을 채우되, 지금 할 작업이 있으면 그것부터 센다.
+    const missed = mainRow === undefined || row === mainRow ? -1 : records.findLastIndex((item) => item.status === 'missed' && item.row < mainRow)
+    let next = row
+    if (missed >= 0) {
+      row = records[missed].row
+      records[missed] = { row, status: 'done' }
+    } else {
+      records.push({ row, status: 'done' })
+      if (completedCount + 1 < (selected.total ?? 0)) next = row + interval
     }
+    return replace(settleTask(withTaskProgress(selected, completedCount + 1, next, records), mainRow))
   }
   if (completedCount <= 0) return { counters, blocked: 'minimum' as const }
-  const taskRecords = [...(selected.taskRecords ?? [])]
-  let lastDoneIndex = -1
-  for (let index = taskRecords.length - 1; index >= 0; index -= 1) {
-    if (taskRecords[index].status === 'done') { lastDoneIndex = index; break }
+  let lastDone = -1
+  records.forEach((item, index) => { if (item.status === 'done' && (lastDone < 0 || item.row >= records[lastDone].row)) lastDone = index })
+  const row = lastDone < 0 ? undefined : records[lastDone].row
+  let next = selected.nextTaskRow ?? selected.firstTaskRow ?? 1
+  if (row === undefined) next = Math.max(selected.firstTaskRow ?? 1, next - interval)
+  else if (mainRow !== undefined && row < mainRow) records[lastDone] = { row, status: 'missed' }
+  else {
+    records.splice(lastDone, 1)
+    next = row
   }
-  const lastDone = lastDoneIndex >= 0 ? taskRecords.splice(lastDoneIndex, 1)[0] : undefined
-  const nextCompleted = completedCount - 1
-  return {
-    counters: counters.map((counter) => counter.id === selected.id ? {
-      ...counter,
-      value: nextCompleted,
-      completedCount: nextCompleted,
-      nextTaskRow: lastDone?.row ?? Math.max(selected.firstTaskRow ?? 1, (selected.nextTaskRow ?? selected.firstTaskRow ?? 1) - (selected.interval ?? 1)),
-      taskRecords,
-    } : counter),
-    blocked: null,
-  }
+  return replace(settleTask(withTaskProgress(selected, completedCount - 1, next, records), mainRow))
 }
 
-export function duplicateCounterSnapshot(counter: CounterSnapshot, name: string): CounterSnapshot {
+/** 설정만 복제한다. row는 연결된 단 카운터의 현재 단이다. */
+export function duplicateCounterSnapshot(counter: CounterSnapshot, name: string, row?: number): CounterSnapshot {
   const copy = { ...counter, id: crypto.randomUUID(), name, pinned: false }
-  if (counter.kind === 'simple') return { ...copy, value: 1 }
-  if (counter.kind === 'pattern') return { ...copy, value: 1, currentRow: 1, patternRow: 1, instructions: counter.instructions?.map((item) => ({ ...item })) }
-  if (counter.kind === 'task') return { ...copy, value: 0, completedCount: 0, currentRow: 1, nextTaskRow: counter.firstTaskRow ?? 1, taskRecords: [] }
-  return { ...copy, value: 0 }
-}
-
-export function counterPatternState(counter: CounterSnapshot) {
-  if (counter.kind !== 'pattern') return { kind: 'before' as const }
-  return { kind: 'active' as const, patternRow: counter.patternRow ?? 1, ...(counter.repeatStartNumber === undefined ? {} : { repeatNumber: counter.repeatStartNumber }) }
-}
-
-export function nextPatternRow(counter: CounterSnapshot) {
-  if (counter.kind !== 'pattern') return 1
-  return (counter.patternRow ?? 1) % (counter.repeatLength ?? 1) + 1
+  if (counter.kind === 'simple') return { ...copy, value: 1, goalCompleted: false }
+  if (counter.kind === 'pattern') return setPatternCounterStartRow({ ...copy, value: 1, currentRow: row ?? 1, patternRow: 1, instructions: counter.instructions?.map((item) => ({ ...item })) }, counter.startRow ?? 1)
+  if (counter.kind === 'task') return applyTaskSettings({ ...copy, value: 0, completedCount: 0, currentRow: 1, taskRecords: [] }, undefined, row)
+  return applyRepeatSettings({ ...copy, value: 0, repeatRowOffset: undefined }, undefined, row)
 }
 
 export function setPatternCounterStartRow(counter: CounterSnapshot, startRow: number) {
   if (counter.kind !== 'pattern') return counter
   const currentRow = counter.currentRow ?? 1
   const repeatLength = counter.repeatLength ?? 1
-  const patternRow = currentRow < startRow ? 1 : ((currentRow - startRow) % repeatLength) + 1
+  const patternRow = !counter.linkedToId ? Math.min(repeatLength, counter.patternRow ?? 1) : currentRow < startRow ? 1 : ((currentRow - startRow) % repeatLength) + 1
   return { ...counter, startRow, patternRow, value: patternRow }
 }
 
-export function patternRowAfterCompletion(counter: CounterSnapshot, completedRow: number) {
-  if (counter.kind !== 'pattern') return 1
-  const nextRow = completedRow + 1
-  if (nextRow < (counter.startRow ?? 1)) return counter.patternRow ?? 1
-  if (nextRow === (counter.startRow ?? 1)) return 1
-  return nextPatternRow(counter)
-}
-
+/** 앞으로 할 작업 단 */
 export function taskSchedule(counter: CounterSnapshot, count = 4) {
   if (counter.kind !== 'task') return []
   const first = counter.nextTaskRow ?? counter.firstTaskRow ?? 1
   const interval = counter.interval ?? 1
   const total = counter.total ?? count
-  return Array.from({ length: Math.min(count, Math.max(0, total - (counter.completedCount ?? 0))) }, (_, index) => first + interval * index)
+  return Array.from({ length: Math.min(count, Math.max(0, total - (counter.completedCount ?? 0))) }, (_, index) => first + interval * index).filter((row) => row <= MAX_COUNTER_ROW)
+}
+
+/** 단 카운터와 함께 진행하는 카운터를 from단에서 to단으로 옮긴다. */
+function moveLinkedCounters(counters: CounterSnapshot[], baseCounterId: string, from: number, to: number): CounterSnapshot[] {
+  return counters.map((counter) => {
+    if (counter.kind === 'repeat') return counter.repeatLinkedToId === baseCounterId ? moveRepeatCounter(counter, from, to) : counter
+    if (counter.linkedToId !== baseCounterId) return counter
+    if (counter.kind === 'pattern') return movePatternCounter(counter, from, to)
+    if (counter.kind === 'task') return moveTaskCounter(counter, from, to)
+    return { ...counter, value: Math.max(Math.min(1, counter.value), Math.min(MAX_COUNTER_ROW, counter.value + to - from)) }
+  })
 }
 
 export function advanceLinkedCounters(counters: CounterSnapshot[], baseCounterId: string, row: number): CounterSnapshot[] {
-  return counters.map((counter) => {
-    if (counter.id === baseCounterId && counter.kind === 'simple' && counter.unit === 'row') return { ...counter, value: Math.min(MAX_COUNTER_ROW, counter.value + 1) }
-    if (counter.kind === 'repeat' && counter.repeatLinkedToId === baseCounterId) {
-      const progress = repeatCounterProgress(counter)
-      return progress ? { ...counter, value: Math.min(progress.totalRows, counter.value + 1) } : counter
-    }
-    if (counter.linkedToId !== baseCounterId) return counter
-    if (counter.kind === 'pattern') {
-      const patternRow = patternRowAfterCompletion(counter, row)
-      return { ...counter, currentRow: row + 1, patternRow, value: patternRow }
-    }
-    if (counter.kind === 'task') {
-      const due = row === counter.nextTaskRow
-      const taskRecords = due ? [...(counter.taskRecords ?? []), { row, status: 'done' as const }].slice(-MAX_COUNTER_TASK_OCCURRENCES) : counter.taskRecords ?? []
-      return { ...counter, currentRow: row + 1, value: (counter.completedCount ?? 0) + (due ? 1 : 0), completedCount: (counter.completedCount ?? 0) + (due ? 1 : 0), nextTaskRow: due && (counter.completedCount ?? 0) + 1 < (counter.total ?? 0) ? row + (counter.interval ?? 1) : counter.nextTaskRow, taskRecords }
-    }
-    if (counter.kind === 'simple') return { ...counter, value: Math.min(MAX_COUNTER_ROW, counter.value + 1) }
-    return counter
-  })
+  return moveLinkedCounters(counters, baseCounterId, row, row + 1).map((counter) => counter.id === baseCounterId ? { ...counter, value: Math.min(MAX_COUNTER_ROW, counter.value + 1) } : counter)
 }
 
 export function setCounterGroupRow(counters: CounterSnapshot[], baseCounterId: string, nextRow: number): CounterSnapshot[] {
   const base = counters.find((counter) => counter.id === baseCounterId)
   if (!base || base.kind !== 'simple' || base.unit !== 'row' || base.linkedToId) return counters
   const boundedRow = Math.max(1, Math.min(MAX_COUNTER_ROW, Math.trunc(nextRow)))
-  const delta = boundedRow - base.value
-  return counters.map((counter) => {
-    if (counter.id === baseCounterId) return { ...counter, value: boundedRow }
-    if (counter.kind === 'repeat' && counter.repeatLinkedToId === baseCounterId) {
-      const progress = repeatCounterProgress(counter)
-      return progress ? { ...counter, value: Math.max(0, Math.min(progress.totalRows, counter.value + delta)) } : counter
-    }
-    if (counter.linkedToId !== baseCounterId) return counter
-    if (counter.kind === 'pattern') {
-      const start = counter.startRow ?? 1
-      const length = counter.repeatLength ?? 1
-      const patternRow = boundedRow < start ? 1 : ((boundedRow - start) % length) + 1
-      return { ...counter, currentRow: boundedRow, patternRow, value: patternRow }
-    }
-    if (counter.kind === 'task') {
-      const first = counter.firstTaskRow ?? 1
-      const interval = counter.interval ?? 1
-      const taskRecords = (counter.taskRecords ?? []).filter((record) => record.row < boundedRow)
-      const completedCount = taskRecords.filter((record) => record.status === 'done').length
-      const nextTaskRow = first + Math.max(0, Math.ceil((boundedRow - first) / interval)) * interval
-      return { ...counter, currentRow: boundedRow, taskRecords, completedCount, value: completedCount, nextTaskRow: Math.min(MAX_COUNTER_ROW, nextTaskRow) }
-    }
-    return { ...counter, value: Math.max(0, Math.min(MAX_COUNTER_ROW, counter.value + delta)) }
-  })
-}
-
-export interface DueCounterTask {
-  counter: CounterSnapshot
-  row: number
-}
-
-export function dueCounterTasks(counters: CounterSnapshot[], row: number): DueCounterTask[] {
-  return counters.filter((counter) => counter.kind === 'task' && counter.nextTaskRow === row && (counter.completedCount ?? 0) < (counter.total ?? 0)).map((counter) => ({ counter, row }))
-}
-
-export function counterTaskProgress(counter: CounterSnapshot) {
-  const completed = counter.kind === 'task' ? counter.completedCount ?? 0 : 0
-  const missed = counter.kind === 'task' ? (counter.taskRecords ?? []).filter((item) => item.status === 'missed').length : 0
-  return { completed, missed, remaining: Math.max(0, (counter.total ?? 0) - completed) }
-}
-
-export function shouldPlayCounterTaskSound(history: CounterHistoryEntry | undefined, baseName: string, currentRow: number, previousHistoryId: string | null, previousRow: number | null) {
-  return Boolean(history && history.id !== previousHistoryId && history.label.startsWith(baseName + ' · ') && history.actualRow === currentRow - 1 && history.label.endsWith('단 완료') && previousRow !== currentRow)
+  return moveLinkedCounters(counters, baseCounterId, groupRow(base), boundedRow).map((counter) => counter.id === baseCounterId ? { ...counter, value: boundedRow, ...(counter.goalCompleted ? { goalCompleted: false } : {}) } : counter)
 }
 
 export function counterSideForRow(counter: CounterSnapshot, row: number): 'rs' | 'ws' {
@@ -474,17 +541,10 @@ export function counterSideForRow(counter: CounterSnapshot, row: number): 'rs' |
   return Math.abs(target - row) % 2 === 0 ? endSide : endSide === 'rs' ? 'ws' : 'rs'
 }
 
-export function nextPatternAlertRow(counter: CounterSnapshot, row: number) {
-  if (counter.kind !== 'pattern') return null
-  const first = counter.startRow ?? 1
-  const interval = counter.repeatLength ?? 1
-  return row <= first ? first : first + Math.ceil((row - first) / interval) * interval
-}
-
 export function counterAlertState(counters: CounterSnapshot[], baseId?: string, previewEnabled = false) {
   const base = counters.find((counter) => counter.id === baseId && counter.kind === 'simple' && counter.unit === 'row') ?? counters.find((counter) => counter.kind === 'simple' && counter.unit === 'row' && !counter.linkedToId)
   if (!base || base.kind !== 'simple') return { key: '', messages: [] as string[], alerts: [] as { counterId: string; message: string }[] }
-  const row = base.value
+  const row = groupRow(base)
   const related = counters.filter((counter) => counter.linkedToId === base.id)
   const alerts: { counterId: string; message: string }[] = []
   if (base.goalCompleted && base.goalAlertEnabled !== false) alerts.push({ counterId: base.id, message: '목표 ' + base.goalRow + '단을 완료했어요.' })
@@ -493,13 +553,17 @@ export function counterAlertState(counters: CounterSnapshot[], baseId?: string, 
       counter.taskRecords?.some((record) => record.row === row && record.status === 'done') ||
       counter.nextTaskRow === row && (counter.completedCount ?? 0) < (counter.total ?? 0)
     )) alerts.push({ counterId: counter.id, message: counter.name + ' · ' + (counter.taskKind === 'increase' ? '늘림' : '줄임') + ' 작업 단이에요.' })
-    if (counter.kind === 'pattern' && counter.patternAlertEnabled !== false && nextPatternAlertRow(counter, row) === row) alerts.push({ counterId: counter.id, message: counter.name + ' · 무늬 반복 단이에요.' })
+    if (counter.kind === 'pattern' && row >= (counter.startRow ?? 1)) {
+      const patternRow = counter.patternRow ?? 1
+      if (counter.patternAlertEnabled !== false && patternRow === 1) alerts.push({ counterId: counter.id, message: counter.name + ' · 무늬 반복 단이에요.' })
+      counter.instructions?.forEach((item) => { if (item.row === patternRow && item.message.trim()) alerts.push({ counterId: counter.id, message: counter.name + ' · ' + item.message.trim() }) })
+    }
   })
-  if (previewEnabled) {
+  if (previewEnabled && !base.goalCompleted) {
     if (base.goalRow === row + 1 && base.goalAlertEnabled !== false) alerts.push({ counterId: base.id, message: '다음 단에 목표 ' + base.goalRow + '단이에요.' })
     related.forEach((counter) => {
       if (counter.kind === 'task' && counter.nextTaskRow === row + 1 && (counter.completedCount ?? 0) < (counter.total ?? 0)) alerts.push({ counterId: counter.id, message: '다음 단에 ' + counter.name + ' ' + (counter.taskKind === 'increase' ? '늘림' : '줄임') + ' 작업이 있어요.' })
-      if (counter.kind === 'pattern' && counter.patternPreviewEnabled === true && nextPatternAlertRow(counter, row + 1) === row + 1) alerts.push({ counterId: counter.id, message: '다음 단에 ' + counter.name + ' 무늬단이 시작돼요.' })
+      if (counter.kind === 'pattern' && counter.patternAlertEnabled !== false && (row + 1 === (counter.startRow ?? 1) || row >= (counter.startRow ?? 1) && (counter.patternRow ?? 1) === (counter.repeatLength ?? 1))) alerts.push({ counterId: counter.id, message: '다음 단에 ' + counter.name + ' 무늬단이 시작돼요.' })
     })
   }
   const messages = alerts.map((alert) => alert.message)
@@ -508,7 +572,7 @@ export function counterAlertState(counters: CounterSnapshot[], baseId?: string, 
 
 export function findCounterRewindCheckpoint(history: CounterHistoryEntry[], counters: CounterSnapshot[], baseId: string, targetRow: number) {
   const base = counters.find((counter) => counter.id === baseId)
-  if (!base || base.kind !== 'simple' || targetRow < 1 || targetRow >= base.value) return undefined
+  if (!base || base.kind !== 'simple' || targetRow < 1 || targetRow > base.value || targetRow === base.value && !base.goalCompleted) return undefined
   const duplicateName = counters.filter((counter) => counter.kind === 'simple' && counter.unit === 'row' && counter.name === base.name).length > 1
   const recent = [...history].reverse()
   const checkpoint = recent.find((entry) => {
@@ -525,38 +589,6 @@ export function findCounterRewindCheckpoint(history: CounterHistoryEntry[], coun
     return savedBase?.kind === 'simple' && savedBase.value !== base.value
   })
   return checkpoint && (!latestCorrection || history.indexOf(checkpoint) > history.indexOf(latestCorrection)) ? checkpoint : undefined
-}
-
-export function restoreCounterGroup(current: CounterSnapshot[], saved: CounterSnapshot[], baseId: string) {
-  const groupIds = new Set([...current, ...saved].filter((counter) => counter.id === baseId || counter.linkedToId === baseId || counter.repeatLinkedToId === baseId).map((counter) => counter.id))
-  const savedGroup = saved.filter((counter) => groupIds.has(counter.id))
-  const savedById = new Map(savedGroup.map((counter) => [counter.id, counter]))
-  const result = current.flatMap((counter) => {
-    if (!groupIds.has(counter.id)) return [counter]
-    const savedCounter = savedById.get(counter.id)
-    return savedCounter ? [savedCounter] : []
-  })
-  const currentGroupIds = new Set(current.map((counter) => counter.id))
-  const missingSavedMembers = savedGroup.filter((counter) => counter.id !== baseId && !currentGroupIds.has(counter.id))
-  if (missingSavedMembers.length) result.splice(result.findIndex((counter) => counter.id === baseId) + 1, 0, ...missingSavedMembers)
-  return result
-}
-
-export function createCounterTaskRule(kind: CounterTaskKind = 'decrease'): CounterTaskRule {
-  return { id: crypto.randomUUID(), kind, interval: 6, total: 8 }
-}
-
-export function counterTaskKey(ruleId: string, occurrence: number) {
-  return ruleId + ':' + occurrence
-}
-
-export function setCounterTaskOccurrences(counter: CounterSnapshot, tasks: DueCounterTask[], status?: CounterTaskStatus): CounterSnapshot {
-  if (counter.kind !== 'task') return counter
-  const rows = new Set(tasks.map((task) => task.row))
-  const remaining = (counter.taskRecords ?? []).filter((item) => !rows.has(item.row))
-  if (status) tasks.forEach((task) => remaining.push({ row: task.row, status }))
-  const completedCount = remaining.filter((item) => item.status === 'done').length
-  return { ...counter, taskRecords: remaining, completedCount, value: completedCount }
 }
 
 export function maxCountersForType(counters: CounterSnapshot[], kind: CounterKind) {

@@ -48,6 +48,10 @@
 .gaugebook .layout, .gaugebook .fields, .gaugebook .compare { display: grid; gap: var(--space-4); }
 .gaugebook .layout { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); align-items: start; column-gap: var(--space-6); }
 .gaugebook .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.gaugebook .fibers { display: grid; gap: var(--space-2); }
+.gaugebook .fibers h4 { margin: 0; font-size: var(--font-control); font-weight: 600; }
+.gaugebook .fiber { display: grid; grid-template-columns: minmax(0, 1fr) 96px auto; align-items: end; gap: var(--space-2); }
+.gaugebook .result:empty { display: none; }
 .gaugebook .compare { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); margin-top: var(--space-4); }
 .gaugebook .compare a { display: grid; gap: var(--space-2); color: inherit; text-decoration: none; }
 .gaugebook .panel { display: grid; gap: var(--space-3); padding: var(--space-5) 0; border-bottom: 1px solid var(--color-divider); }
@@ -63,12 +67,16 @@
 .gaugebook .field :is(input, select, textarea):focus { border-color: var(--color-primary); }
 .gaugebook .check { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-height); font-size: var(--font-control); cursor: pointer; }
 .gaugebook .check input { width: 20px; height: 20px; margin: 0; accent-color: var(--color-primary); }
+.gaugebook .field input[readonly] { background: var(--color-surface-subtle); color: var(--color-text-secondary); }
 .gaugebook summary { min-height: var(--control-height); align-content: center; color: var(--color-text-secondary); font-size: var(--font-control); font-weight: 500; cursor: pointer; }
 .gaugebook .result { padding: var(--space-3) var(--space-4); border-radius: var(--control-radius); background: var(--color-primary-soft); font-size: var(--font-control); }
 .gaugebook .result small { color: var(--color-text-secondary); font-size: var(--font-meta); }
 .gaugebook .result strong { font-size: var(--font-title); font-weight: 700; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .gaugebook .result p { margin-top: var(--space-2); color: var(--color-text-secondary); font-size: var(--font-description); word-break: keep-all; }
+.gaugebook .usage .result p { font-size: var(--font-meta); }
+.gaugebook .result p strong { color: var(--color-text); font-size: inherit; font-weight: 600; line-height: inherit; }
 .gaugebook .usage .field:has(select) { grid-column: 1 / -1; }
+.gaugebook #usage-size .fields + p { margin-top: var(--space-2); }
 .gaugebook .usage table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .gaugebook .usage :is(th, td) { padding: var(--space-2) 0 var(--space-2) var(--space-2); font-size: var(--font-control); text-align: right; vertical-align: top; }
 .gaugebook .usage :is(th, td):first-child { padding-left: 0; text-align: left; }
@@ -117,6 +125,6 @@
 @media (max-width: 480px) {
   .gaugebook .fields { grid-template-columns: minmax(0, 1fr); }
   /* 길이와 코·단수는 짝으로 재므로 좁은 화면에서도 두 칸으로 둔다. */
-  .gaugebook :is(.measurement, .usage) .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gaugebook :is(.measurement .fields, .usage .fields, .fields.pair) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gaugebook .measurement .fields > .field:not(:nth-last-child(-n+4)) { grid-column: 1 / -1; }
 }

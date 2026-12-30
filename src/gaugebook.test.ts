@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
-import { listProjectPlans, needleSize, usageError, washedMeasurement, withUsage, yarnPlan, yarnUsage } from './gaugebook.js'
+import { fiberBlend, listProjectPlans, needleSize, pickUpText, swatchSize, usageError, washedMeasurement, weighingDoubts, withUsage, yarnCost, yarnLength, yarnPlan, yarnPrompt, yarnUsage } from './gaugebook.js'
 
 describe('gaugebook needle size', () => {
   it('adds mm to plain numbers, including sizes saved before free text was allowed', () => {
@@ -18,8 +18,8 @@ describe('gaugebook needle size', () => {
 
 describe('gaugebook washed measurement', () => {
   it('carries over only the stitch and row counts from the previous measurement', () => {
-    const blank = { id: 'new', stage: '미지정', custom: '', date: '2026-12-26', width: '', height: '', stitches: '', rows: '', edge: false, same: false }
-    const previous = { ...blank, id: 'old', stage: '세탁 전', date: '2026-12-01', width: '10', height: '11', stitches: '22', rows: '30.5', edge: true }
+    const blank = { id: 'new', stage: '미지정', custom: '', date: '2026-12-26', width: '', height: '', stitches: '', rows: '', same: false }
+    const previous = { ...blank, id: 'old', stage: '세탁 전', date: '2026-12-01', width: '10', height: '11', stitches: '22', rows: '30.5' }
     expect(washedMeasurement(previous, blank)).toEqual({ ...blank, stage: '세탁 후 완전 건조', stitches: '22', rows: '30.5' })
     expect(blank.stitches).toBe('')
   })
@@ -45,11 +45,41 @@ describe('gaugebook yarn usage', () => {
     expect(result.total.used).toBeNull()
     expect(yarnUsage(swatch([['20', '']])).yarns[0].used).toBeNull()
     expect(yarnUsage(swatch([['20', '0']])).yarns[0].used).toBe(20)
+    expect(yarnUsage(swatch([['20', '20']])).yarns[0].used).toBeNull()
   })
 
   it('prefers the washed swatch weight', () => {
     expect(yarnUsage(swatch([['20', '10']], { unwashed: '10.4', washed: '9.9' })).swatch).toBe(9.9)
     expect(yarnUsage(swatch([['20', '10']], { unwashed: '10.4', washed: '' })).swatch).toBe(10.4)
+  })
+
+  it('follows the latest washed and dried measurement while asked to, and returns to typed values afterwards', () => {
+    const typed = { stitches: '40', rows: '50', width: '16', height: '18' }
+    const latest = { stage: '세탁 후 완전 건조', stitches: '30', rows: '30', width: '12', height: '15' }
+    const record = { ...swatch([['20', '12']], { ...typed, measured: true }), measurements: [{ ...latest, width: '13' }, latest, { ...latest, stage: '세탁 전', width: '20' }] }
+    expect(swatchSize(record)).toEqual({ stitches: '30', rows: '30', width: '12', height: '15' })
+    expect(yarnUsage(record)).toMatchObject({ area: 180, cells: 900 })
+    expect(yarnPlan(record, { stitches: '9000' })[0].need).toBe(80)
+    expect(swatchSize({ ...record, usage: { ...record.usage, measured: false } })).toEqual(typed)
+    expect(yarnUsage({ ...record, measurements: [{ ...latest, stage: '세탁 전' }] })).toMatchObject({ area: null, cells: null })
+  })
+
+  it('derives the whole swatch from its size and gauge when the stitch count is unknown', () => {
+    const measurements = [{ stitches: '20', rows: '28', width: '10', height: '10' }]
+    expect(yarnUsage({ ...swatch([['20', '12']], { width: '15', height: '20' }), measurements }).cells).toBeCloseTo(1680)
+    expect(yarnUsage({ ...swatch([['20', '12']], { width: '15', height: '20', stitches: '31', rows: '55' }), measurements }).cells).toBe(1705)
+  })
+
+  it('turns grams into metres only for yarns with a known length per gram', () => {
+    expect(yarnLength({ labelGrams: '50', labelMeters: '110' }, 25)).toBeCloseTo(55)
+    expect(yarnLength({ labelGrams: '50', labelMeters: '110' }, null)).toBeNull()
+    expect([{}, { labelGrams: '50' }, { labelGrams: '0', labelMeters: '110' }].map((y) => yarnLength(y, 50))).toEqual([null, null, null])
+  })
+
+  it('prices grams by the label weight and leaves unknown prices unknown', () => {
+    expect(yarnCost({ labelGrams: '50', price: '12000' }, 375)).toBe(90000)
+    expect(yarnCost({ labelGrams: '50', price: '0' }, 375)).toBe(0)
+    expect([{ price: '12000' }, { labelGrams: '50' }, { labelGrams: '50', price: '' }].map((y) => yarnCost(y, 375))).toEqual([null, null, null])
   })
 
   it('names the yarn that weighs more after knitting', () => {
@@ -63,6 +93,99 @@ describe('gaugebook yarn usage', () => {
     expect(usageError(old)).toBe('')
     expect(withUsage(old)).toMatchObject({ id: 'a', usage: { width: '', washed: '' }, yarns: [{ name: '메리노', usage: { before: '', after: '' } }] })
     expect(withUsage(swatch([['20', '10']], { width: '12' }))).toMatchObject({ usage: { width: '12' }, yarns: [{ usage: { before: '20', after: '10' } }] })
+  })
+})
+
+describe('gaugebook fibre blend', () => {
+  const wool = { fibers: [{ name: '울', percent: '80' }, { name: '나일론', percent: '20' }] }
+  const mohair = { fibers: [{ name: '모헤어', percent: '70' }, { name: '울', percent: '30' }] }
+  const rounded = (record: Parameters<typeof fiberBlend>[0]) => {
+    const blend = fiberBlend(record)
+    return blend && !blend.missing ? blend.parts?.map(({ name, percent }) => `${name} ${percent.toFixed(1)}`) : blend
+  }
+
+  it('shows a single yarn as written, scaling label rounding to 100', () => {
+    expect(rounded({ yarns: [wool] })).toEqual(['울 80.0', '나일론 20.0'])
+    expect(rounded({ yarns: [{ fibers: ['면', '울', '실크'].map((name) => ({ name, percent: '33' })) }] })).toEqual(['면 33.3', '울 33.3', '실크 33.3'])
+  })
+
+  it('weights several yarns by the grams used', () => {
+    const yarns = [{ ...wool, usage: { before: '50', after: '20' } }, { ...mohair, usage: { before: '25', after: '15' } }]
+    expect(rounded({ yarns })).toEqual(['울 67.5', '모헤어 17.5', '나일론 15.0'])
+  })
+
+  it('falls back to strands and label weight per metre', () => {
+    // 1m에 0.4g(2합)과 0.2g
+    const yarns = [{ ...wool, strands: 2, labelGrams: '50', labelMeters: '250' }, { ...mohair, strands: '1', labelGrams: '25', labelMeters: '125' }]
+    expect(rounded({ yarns })).toEqual(['울 63.3', '모헤어 23.3', '나일론 13.3'])
+  })
+
+  it('says what is missing instead of guessing', () => {
+    expect(fiberBlend({ yarns: [{ name: '실' }] })).toBeNull()
+    expect(fiberBlend({ yarns: [wool, {}] })?.missing).toContain('실 2')
+    expect(fiberBlend({ yarns: [{ fibers: [{ name: '울', percent: '80' }] }] })?.missing).toContain('80%')
+    expect(fiberBlend({ yarns: [{ fibers: [{ name: '울', percent: '' }] }] })?.missing).toContain('비율')
+    expect(fiberBlend({ yarns: [wool, mohair] })?.missing).toContain('라벨')
+    const unused = { before: '20', after: '20' }
+    expect(fiberBlend({ yarns: [{ ...wool, usage: unused }, { ...mohair, usage: unused }] })?.missing).toContain('라벨')
+  })
+
+  it('moves readable old text into rows and keeps the rest untouched', () => {
+    const open = (fiber: string) => withUsage({ yarns: [{ fiber }] }).yarns[0]
+    const rows = [{ name: '메리노 울', percent: '80' }, { name: '나일론', percent: '20' }]
+    for (const text of ['메리노 울 80% 나일론 20%', '메리노 울-80, 나일론-20', '80% 메리노 울 / 20% 나일론']) expect(open(text).fibers).toEqual(rows)
+    expect(open('울 혼방')).toMatchObject({ fiber: '울 혼방', fibers: [{ name: '', percent: '' }] })
+    for (const text of ['울 80% 나머지 나일론', '100% 메리노 울, 50g 110m', '메리노 4ply 100%', '100% 울 (19.5마이크론)']) expect(open(text).fibers).toEqual([{ name: '', percent: '' }])
+    for (const text of ['울 80%; 나일론 20%', '울 80% & 나일론 20%', '80％ 울 20％ 나일론']) expect(open(text).fibers).toEqual([{ name: '울', percent: '80' }, { name: '나일론', percent: '20' }])
+  })
+})
+
+describe('gaugebook AI prompt', () => {
+  it('fills in what the swatch knows and marks the rest as unknown', () => {
+    const record = {
+      yarns: [{ name: '메리노', labelGrams: '50', labelMeters: '110', usage: { before: '50', after: '42' } }, {}],
+      usage: { width: '12', height: '15' },
+      measurements: [{ stage: '세탁 후 완전 건조', stitches: '22', rows: '30', width: '11', height: '10' }],
+    }
+    const text = yarnPrompt(record, { size: 'M', margin: '5', have: ['300'] })
+    expect(text).toContain('- 뜰 사이즈: M')
+    expect(text).toContain('모름 × 모름, 가로 12cm × 세로 15cm')
+    expect(text).toContain('20코 × 30단')
+    expect(text).toContain('실 1 (메리노): 스와치에 쓴 무게 8g, 라벨 50g 110m, 가지고 있는 양 300g')
+    expect(text).toContain('실 2: 스와치에 쓴 무게 모름, 라벨 모름, 가지고 있는 양 모름')
+    expect(text).toContain('- 여유분: 5%')
+    expect(yarnPrompt(record)).toContain('- 뜰 사이즈: (여기에 적기)')
+    expect(yarnPrompt(record)).toContain('- 바꿔 뜰 부분(기장, 소매 길이 등): 없음\n- 내 스와치 무늬: 모름')
+    expect(yarnPrompt(record, { change: '소매 5cm 길게', stitch: '메리야스뜨기' })).toContain('소매 5cm 길게\n- 내 스와치 무늬: 메리야스뜨기')
+    expect(yarnPrompt({ yarns: [{}] })).not.toContain('합사야')
+  })
+
+  it('shows the edge pick-up ratio with the report calculation', () => {
+    expect(pickUpText(21, 28)).toBe('4단마다 3코')
+    expect(pickUpText(30 / 14 * 10, 28.5 / 11 * 10)).toBe('약 6단마다 5코')
+    expect(pickUpText(0, 28)).toBe('')
+  })
+
+  it('doubts weights that held yarns or the finished swatch contradict', () => {
+    const yarns = [{ labelGrams: '150', labelMeters: '1500', strands: 1, usage: { before: '14', after: '13' } }, { labelGrams: '200', labelMeters: '824', strands: 1, usage: { before: '154', after: '150' } }]
+    const doubts = weighingDoubts({ mode: '합사', yarns, usage: { unwashed: '7' } })
+    expect(doubts.lengths?.map(Math.round)).toEqual([10, 16])
+    expect(doubts.heavier).toEqual({ swatch: 7, total: 5 })
+    expect(yarnPrompt({ mode: '합사', yarns, usage: { unwashed: '7' } })).toContain('완성 스와치 무게는 7g인데 쓴 실은 모두 5g이야')
+    const even = [{ ...yarns[0], usage: { before: '14', after: '12.4' } }, yarns[1]]
+    expect(weighingDoubts({ mode: '합사', yarns: even, usage: { unwashed: '5.6' } })).toEqual({ lengths: null, heavier: null })
+    expect(weighingDoubts({ mode: '합사', yarns: [{ ...yarns[0], strands: 2, usage: { before: '14', after: '10.8' } }, yarns[1]] }).lengths).toBeNull()
+    expect(weighingDoubts({ mode: '합사', yarns: [{}, {}] })).toEqual({ lengths: null, heavier: null })
+  })
+
+  it('tells the AI about held strands, precise weights and an imported size', () => {
+    const measurements = [{ stage: '세탁 후 완전 건조', stitches: '22', rows: '30', width: '10', height: '10' }, { stage: '블로킹 후 완전 건조', stitches: '20', rows: '30', width: '10', height: '10' }]
+    const text = yarnPrompt({ mode: '합사', yarns: [{ strands: '2', usage: { before: '12.25', after: '12' } }, { strands: 1 }], usage: { measured: true }, measurements })
+    expect(text).toContain('0.25g(2합 전부)')
+    expect(text).toContain('합사야')
+    expect(yarnPrompt({ yarns: [{}, {}] }, { stitch: '배색뜨기' })).toMatch(/배색이야(?![^]*합사야)/)
+    expect(text).toContain('22코 × 30단, 가로 10cm × 세로 10cm (측정 기록에서')
+    expect(text).toContain('(10×10cm, 블로킹 후 완전 건조): 20코 × 30단')
   })
 })
 

@@ -370,6 +370,8 @@ export interface CounterSnapshot {
   repeatEndRow?: number
   repeatTarget?: number
   repeatLinkedToId?: string
+  /** 연동한 단 카운터가 반복 범위를 벗어난 단 수. 양수는 끝난 뒤, 음수는 시작 전이며 되돌아올 때 쓴다. */
+  repeatRowOffset?: number
 }
 
 export interface CounterHistoryEntry {

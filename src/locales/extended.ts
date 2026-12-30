@@ -171,12 +171,12 @@ Object.assign(extendedTranslations.da, colorAndSymbolNames.da)
 Object.assign(extendedTranslations.nb, colorAndSymbolNames.nb)
 Object.assign(extendedTranslations.fi, colorAndSymbolNames.fi)
 const utilityLabels = {
-  en: { '실제': 'Actual', '뷰어 도구': 'Viewer tools', '도구 설정': 'Tool settings', '작업 타이머 이동': 'Move work timer', '카운터 이동': 'Move counter panel' },
-  ja: { '실제': '実際', '뷰어 도구': 'ビューアツール', '도구 설정': 'ツール設定', '작업 타이머 이동': '作業タイマーを移動', '카운터 이동': 'カウンターパネルを移動' },
-  de: { '실제': 'Tatsächlich', '뷰어 도구': 'Viewer-Werkzeuge', '도구 설정': 'Werkzeugeinstellungen', '작업 타이머 이동': 'Arbeitstimer verschieben', '카운터 이동': 'Zählerbereich verschieben' },
-  da: { '실제': 'Faktisk', '뷰어 도구': 'Visningsværktøjer', '도구 설정': 'Værktøjsindstillinger', '작업 타이머 이동': 'Flyt arbejdstimer', '카운터 이동': 'Flyt tællerpanel' },
-  nb: { '실제': 'Faktisk', '뷰어 도구': 'Visningsverktøy', '도구 설정': 'Verktøyinnstillinger', '작업 타이머 이동': 'Flytt arbeidstimer', '카운터 이동': 'Flytt tellerpanel' },
-  fi: { '실제': 'Todellinen', '뷰어 도구': 'Katselutyökalut', '도구 설정': 'Työkalun asetukset', '작업 타이머 이동': 'Siirrä työajastinta', '카운터 이동': 'Siirrä laskuripaneelia' },
+  en: { '다음 {row}단': 'Next: row {row}', '이번 단': 'This row', '{row}단부터': 'From row {row}', '이미 지난 작업 {count}번은 완료로 셉니다.': '{count} tasks already passed are counted as done.', '실제': 'Actual', '길게 눌러 옮기기': 'Press and hold to move', '뷰어 도구': 'Viewer tools', '도구 설정': 'Tool settings', '작업 타이머 이동': 'Move work timer', '카운터 이동': 'Move counter panel' },
+  ja: { '다음 {row}단': '次は{row}段', '이번 단': 'この段', '{row}단부터': '{row}段から', '이미 지난 작업 {count}번은 완료로 셉니다.': '過ぎた作業{count}回は完了として数えます。', '실제': '実際', '길게 눌러 옮기기': '長押しで移動', '뷰어 도구': 'ビューアツール', '도구 설정': 'ツール設定', '작업 타이머 이동': '作業タイマーを移動', '카운터 이동': 'カウンターパネルを移動' },
+  de: { '다음 {row}단': 'Nächste: Reihe {row}', '이번 단': 'Diese Reihe', '{row}단부터': 'Ab Reihe {row}', '이미 지난 작업 {count}번은 완료로 셉니다.': '{count} bereits vergangene Schritte zählen als erledigt.', '실제': 'Tatsächlich', '길게 눌러 옮기기': 'Zum Verschieben gedrückt halten', '뷰어 도구': 'Viewer-Werkzeuge', '도구 설정': 'Werkzeugeinstellungen', '작업 타이머 이동': 'Arbeitstimer verschieben', '카운터 이동': 'Zählerbereich verschieben' },
+  da: { '다음 {row}단': 'Næste: række {row}', '이번 단': 'Denne række', '{row}단부터': 'Fra række {row}', '이미 지난 작업 {count}번은 완료로 셉니다.': '{count} allerede passerede trin tælles som færdige.', '실제': 'Faktisk', '길게 눌러 옮기기': 'Hold nede for at flytte', '뷰어 도구': 'Visningsværktøjer', '도구 설정': 'Værktøjsindstillinger', '작업 타이머 이동': 'Flyt arbejdstimer', '카운터 이동': 'Flyt tællerpanel' },
+  nb: { '다음 {row}단': 'Neste: rad {row}', '이번 단': 'Denne raden', '{row}단부터': 'Fra rad {row}', '이미 지난 작업 {count}번은 완료로 셉니다.': '{count} trinn som allerede er passert, telles som ferdige.', '실제': 'Faktisk', '길게 눌러 옮기기': 'Hold inne for å flytte', '뷰어 도구': 'Visningsverktøy', '도구 설정': 'Verktøyinnstillinger', '작업 타이머 이동': 'Flytt arbeidstimer', '카운터 이동': 'Flytt tellerpanel' },
+  fi: { '다음 {row}단': 'Seuraava: krs {row}', '이번 단': 'Tämä kerros', '{row}단부터': 'Kerroksesta {row}', '이미 지난 작업 {count}번은 완료로 셉니다.': '{count} jo ohitettua työvaihetta lasketaan tehdyiksi.', '실제': 'Todellinen', '길게 눌러 옮기기': 'Siirrä pitämällä painettuna', '뷰어 도구': 'Katselutyökalut', '도구 설정': 'Työkalun asetukset', '작업 타이머 이동': 'Siirrä työajastinta', '카운터 이동': 'Siirrä laskuripaneelia' },
 }
 Object.assign(extendedTranslations.en, utilityLabels.en)
 Object.assign(extendedTranslations.ja, utilityLabels.ja)
