@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { ArrowLeft, BarChart3, ChevronDown, Plus, RotateCcw, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { formatDate, formatDateTime, formatNumber, t } from './locales'
@@ -6,7 +6,7 @@ import { AnimatedNumber } from './AnimatedNumber'
 import type { DocumentWorkTimeDay, DocumentWorkTimeSession } from './types'
 import { getDocument, saveDocumentWorkTimeNote } from './storage'
 import { REPORT_DATE_MAX, REPORT_DATE_MIN } from './reportDates'
-import { formatWorkTimeHoursMinutes, isWorkDateKey, localWorkDateKey, normalizeWorkTimeDays, parseManualWorkTime, summarizeWorkTime, workTimeChartAxisTicks, workTimeChartBuckets, type WorkTimeChartMode } from './workTime'
+import { formatWorkTimeHoursMinutes, isWorkDateKey, localWorkDateKey, normalizeWorkTimeDays, parseManualWorkTime, summarizeWorkTime, workTimeChartAxisTicks, workTimeChartBuckets, workTimeChartLabelStep, type WorkTimeChartMode } from './workTime'
 
 type Props = {
   documentId: string
@@ -151,6 +151,18 @@ export default function WorkTimeRecordPanel({ documentId, hidden = false, initia
   const selectedBucket = buckets.find((bucket) => selectedBucketKey?.documentId === documentId && bucket.key === selectedBucketKey.key) ?? [...buckets].reverse().find((bucket) => bucket.elapsedMs > 0)
   const selectedBucketIndex = selectedBucket ? buckets.findIndex((bucket) => bucket.key === selectedBucket.key) : 0
   const chartButtons = useRef<Array<HTMLButtonElement | null>>([])
+  const [chartElement, setChartElement] = useState<HTMLDivElement | null>(null)
+  const [chartWidth, setChartWidth] = useState(0)
+  const chartLabelStep = workTimeChartLabelStep(mode, buckets.length, chartWidth)
+
+  useLayoutEffect(() => {
+    if (!chartElement) return
+    const measure = () => setChartWidth(chartElement.clientWidth)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(chartElement)
+    return () => observer.disconnect()
+  }, [chartElement])
 
   useEffect(() => {
     onInteractionBlockingChange?.(adding || closeLocked || noteHasDraft || resetMode !== null)
@@ -326,10 +338,10 @@ export default function WorkTimeRecordPanel({ documentId, hidden = false, initia
           </nav>
           <div className="report-worktime-chart-layout">
             <div className="report-worktime-y-axis" aria-hidden="true"><div className={'report-worktime-y-ticks' + (chartScaleMax ? '' : ' empty')}>{chartTicks.map((tick) => <span key={tick}>{chartTickText(tick)}</span>)}</div><span className="report-worktime-y-baseline" /></div>
-            <div className={'report-worktime-chart bars-' + buckets.length} role="group" aria-label={mode === 'day' ? t('최근 기록 {count}일', { count: bucketCount }) : t(mode === 'week' ? '최근 8주' : '최근 12개월')} style={{ '--report-worktime-chart-count': buckets.length } as CSSProperties}>
+            <div ref={setChartElement} className="report-worktime-chart" role="group" aria-label={mode === 'day' ? t('최근 기록 {count}일', { count: bucketCount }) : t(mode === 'week' ? '최근 8주' : '최근 12개월')} style={{ '--report-worktime-chart-count': buckets.length } as CSSProperties}>
               <div className="report-worktime-chart-grid" aria-hidden="true">{chartTicks.map((tick) => <span key={tick} style={{ bottom: `${chartScaleMax ? tick / chartScaleMax * 100 : 0}%` }} />)}</div>
               {buckets.map((bucket, index) => {
-                const labelVisible = buckets.length !== 30 || index % 6 === 0 || index === buckets.length - 1
+                const labelVisible = (buckets.length - 1 - index) % chartLabelStep === 0
                 const selected = selectedBucket?.key === bucket.key
                 const label = chartBucketLabel(mode, bucket.key, true)
                 return <button ref={(element) => { chartButtons.current[index] = element }} type="button" className={'report-worktime-bar-column' + (selected ? ' selected' : '')} style={{ '--bar-index': index } as CSSProperties} key={bucket.key} title={`${chartBucketLabel(mode, bucket.key)}: ${durationText(bucket.elapsedMs)}`} aria-label={`${t(mode === 'day' ? '일별' : mode === 'week' ? '주간' : '월간')} ${chartBucketLabel(mode, bucket.key)}, ${durationText(bucket.elapsedMs)}`} aria-pressed={selected} tabIndex={index === selectedBucketIndex ? 0 : -1} onClick={() => setSelectedBucketKey({ documentId, key: bucket.key })} onKeyDown={(event) => handleChartKeyDown(event, index)}><span className="report-worktime-bar-track"><i style={{ height: `${chartScaleMax ? bucket.elapsedMs / chartScaleMax * 100 : 0}%` }} /></span><small aria-hidden={!labelVisible}>{labelVisible ? label : ''}</small></button>

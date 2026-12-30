@@ -2,7 +2,7 @@ type PageRenderJob = {
   key: object
   priority: number
   run: () => Promise<void>
-  cancel: () => void
+  cancel: (preempted: boolean) => void
   cancelled: boolean
 }
 
@@ -17,14 +17,14 @@ export class PdfPageRenderQueue {
     return new Promise<void>((resolve) => this.idleWaiters.add(resolve))
   }
 
-  enqueue(key: object, run: () => Promise<void>, cancel: () => void, priority = 0) {
+  enqueue(key: object, run: () => Promise<void>, cancel: (preempted: boolean) => void, priority = 0) {
     const job: PageRenderJob = { key, run, cancel, priority, cancelled: false }
     for (let index = this.queued.length - 1; index >= 0; index--) {
       if (this.queued[index].key === key) this.cancelJob(this.queued[index], index)
     }
     if (this.active?.key === key) this.cancelJob(this.active)
     this.queued.push(job)
-    if (this.active && this.active.priority < priority) this.cancelJob(this.active)
+    if (this.active && this.active.priority < priority) this.cancelJob(this.active, undefined, true)
     this.pump()
 
     return () => {
@@ -39,7 +39,7 @@ export class PdfPageRenderQueue {
     for (const job of this.queued) if (job.key === key) job.priority = priority
   }
 
-  private cancelJob(job: PageRenderJob, queueIndex?: number) {
+  private cancelJob(job: PageRenderJob, queueIndex?: number, preempted = false) {
     if (job.cancelled) return
     job.cancelled = true
     if (queueIndex !== undefined) {
@@ -47,7 +47,7 @@ export class PdfPageRenderQueue {
       this.pump()
     }
     try {
-      job.cancel()
+      job.cancel(preempted)
     } catch {
       // Cancellation must not block the next queued render.
     }

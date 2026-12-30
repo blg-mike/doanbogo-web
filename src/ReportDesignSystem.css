@@ -521,8 +521,7 @@ body:has(.knitting-report-editor) .pwa-dismiss-button:focus-visible { outline: 3
 .report-worktime-bar-track { height: 180px; display: flex; align-items: end; justify-content: center; }
 .report-worktime-bar-track > i { width: min(100%, 34px); min-height: 0; display: block; border-radius: 7px 7px 2px 2px; background: var(--color-primary-soft); }
 .report-worktime-bar-column.selected .report-worktime-bar-track > i { background: var(--color-primary); }
-.report-worktime-bar-column small { min-width: 0; overflow: hidden; color: inherit; font-size: 14px; line-height: 28px; text-overflow: clip; white-space: nowrap; }
-.report-worktime-chart.bars-30 .report-worktime-bar-column small { width: max-content; max-width: 56px; position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); }
+.report-worktime-bar-column small { width: max-content; position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); color: inherit; font-size: 14px; line-height: 28px; white-space: nowrap; }
 .report-worktime-bar-column:hover { background: var(--color-surface-subtle); }
 .report-worktime-chart-selection { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 12px; border-radius: 10px; color: var(--color-text-secondary); background: var(--color-surface-subtle); font-size: 14px; }
 .report-worktime-chart-selection > span { min-width: 0; overflow-wrap: anywhere; }

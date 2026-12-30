@@ -955,7 +955,11 @@ export function PdfPage({ pdf, page, paneId, pane, paneGestureOwnerRef, pageSwip
         })
       }
       if (cancelled || sequence !== renderSequence.current) return
-      cancelQueuedRender = pdfPageRenderQueue.enqueue(renderQueueKey.current, runRender, cancelRender, renderPriority.current)
+      cancelQueuedRender = pdfPageRenderQueue.enqueue(renderQueueKey.current, runRender, (preempted) => {
+        cancelRender()
+        // 다른 칸에 순서를 내준 그리기는 다시 줄을 세운다. 그러지 않으면 이 칸은 계속 기다림 상태로 남는다.
+        if (preempted) setRetry((current) => current + 1)
+      }, renderPriority.current)
     })()
     return () => {
       cancelRender()

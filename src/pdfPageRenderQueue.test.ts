@@ -114,4 +114,28 @@ describe('PDF page render queue', () => {
     expect(cancelled).toBe(true)
     expect(calls).toEqual(['background:start', 'background:end', 'active'])
   })
+
+  it('tells only a preempted render that it must be queued again', async () => {
+    const queue = new PdfPageRenderQueue()
+    const otherPane = {}
+    const background = deferred()
+    const calls: string[] = []
+    const enqueueOther = () => queue.enqueue(otherPane, async () => {
+      calls.push('other')
+      if (calls.length === 1) await background.promise
+    }, (preempted) => {
+      background.resolve()
+      if (preempted) enqueueOther()
+    }, 0)
+    enqueueOther()
+    await Promise.resolve()
+    queue.enqueue({}, async () => { calls.push('active') }, vi.fn(), 1)
+
+    await queue.whenIdle()
+    expect(calls).toEqual(['other', 'active', 'other'])
+
+    const cancel = vi.fn()
+    queue.enqueue(otherPane, async () => {}, cancel)()
+    expect(cancel).toHaveBeenCalledWith(false)
+  })
 })

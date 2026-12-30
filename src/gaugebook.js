@@ -1,4 +1,6 @@
 import { pickUpRatio } from './gaugeResults'
+import { localizedPrompt, promptLanguages } from './gaugebookPrompts.js'
+import { getLocale, subscribeLocale } from './locales'
 
 const trimmed=v=>String(v??"").trim();
 // 바늘 크기는 자유 입력이다. 숫자만 있으면 mm를 붙이고, 그 외에는 입력한 그대로 보여 준다.
@@ -19,7 +21,8 @@ const yarnFibers=yarn=>(yarn.fibers??parseFibers(yarn.fiber)).filter(f=>trimmed(
 const oldFiber=yarn=>yarnFibers(yarn).length||parseFibers(yarn.fiber).length?"":trimmed(yarn.fiber);
 
 // 실 소요량은 선택 입력이다. 없던 때 저장한 기록도 빈 칸으로 열리게 채운다.
-export const withUsage=record=>({...record,
+// 통화를 고르기 전에 저장한 가격은 원화로 적은 값이다.
+export const withUsage=record=>({...record,currency:record.currency??"KRW",
  usage:{measured:false,stitches:"",rows:"",width:"",height:"",unwashed:"",washed:"",...record.usage},
  yarns:record.yarns.map(y=>({labelGrams:"",labelMeters:"",price:"",...y,fibers:yarnFibers(y).length?yarnFibers(y):[{name:"",percent:""}],usage:{before:"",after:"",...y.usage}})),plans:record.plans??[]});
 const amount=v=>{const text=trimmed(v),n=Number(text);return text&&Number.isFinite(n)&&n>=0?n:null;};
@@ -57,6 +60,11 @@ export const yarnLength=(yarn,grams)=>product(yarn.labelGrams,yarn.labelMeters)&
 
 // 가격은 라벨 무게(한 볼 또는 한 콘)의 값이다. 가격이나 라벨 무게를 모르면 0원이 아니라 null이다.
 export const yarnCost=(yarn,grams)=>amount(yarn.price)!==null&&amount(yarn.labelGrams)&&grams!==null?grams*yarn.price/yarn.labelGrams:null;
+
+// 언어로 통화를 짐작해 첫 값만 정하고, 사용자가 바꿀 수 있게 한다. 환율로 바꾸지는 않는다.
+export const currencies=["KRW","USD","EUR","GBP","JPY","DKK","NOK","SEK","CHF","CAD","AUD"];
+export const localeCurrency=locale=>({ko:"KRW",ja:"JPY",de:"EUR",fi:"EUR",da:"DKK",nb:"NOK"})[locale]??"USD";
+export const money=(value,currency="KRW",locale="ko")=>currency==="KRW"&&locale==="ko"?Math.round(value).toLocaleString("ko-KR")+"원":new Intl.NumberFormat(locale,{style:"currency",currency}).format(value);
 
 // 옆선처럼 단을 따라 코를 주울 때의 비율. 보고서 게이지와 같은 계산을 쓴다.
 export const pickUpText=(stitches,rows)=>{const ratio=pickUpRatio(stitches,rows);return ratio?`${ratio.approximate?"약 ":""}${ratio.rows}단마다 ${ratio.stitches}코`:"";};
@@ -100,15 +108,28 @@ export function weighingDoubts(record){
  const total=used.includes(null)?null:used.reduce((sum,n)=>sum+n,0);
  return {lengths:lengths.length&&lengths.every(n=>n>0)&&Math.min(...lengths)<Math.max(...lengths)*.8?lengths:null,heavier:total!==null&&swatch>total*1.1?{swatch,total}:null};
 }
-export function yarnPrompt(record,{size="",change="",stitch="",margin="10",have=[]}={}){
+const COLORWORK=/배색|colou?r ?work|fair ?isle|intarsia|stranded|配色|編み込み|farbmuster|mehrfarbig|norweger|farvestrik|flerfarve|fargestrikk|flerfarge|värineule|kirjoneule/i;
+export function yarnPrompt(record,{size="",change="",stitch="",margin="10",have=[],locale="ko"}={}){
  const known=(n,unit)=>amount(n)?trimmed(n)+unit:"모름",swatch=swatchSize(record),m=gaugeMeasurement(record.measurements),held=record.mode==="합사";
  const per10=(count,length)=>amount(count)&&amount(length)?Number((count/length*10).toFixed(1)):"";
  const doubts=weighingDoubts(record);
+ if(promptLanguages.includes(locale)){
+  const value=n=>amount(n)?trimmed(n):null;
+  return localizedPrompt(locale,{size:trimmed(size),change:trimmed(change),stitch:trimmed(stitch),
+   stitches:value(swatch.stitches),rows:value(swatch.rows),width:value(swatch.width),height:value(swatch.height),partial:Boolean(record.usage?.measured),
+   stage:!m||m.stage==="미지정"?null:m.stage==="사용자 지정"?trimmed(m.custom)||null:m.stage,
+   gaugeStitches:value(per10(m?.stitches,m?.width)),gaugeRows:value(per10(m?.rows,m?.height)),
+   yarns:record.yarns.map((y,i)=>{
+    const used=usedWeight(y.usage),stock=amount(have[i]);
+    return {number:i+1,name:trimmed(y.name),used:used===null?null:value(Number(used.toFixed(3))),plies:used!==null&&held&&Number(y.strands)>1?y.strands:null,label:product(y.labelGrams,y.labelMeters)?`${y.labelGrams} g / ${y.labelMeters} m`:null,have:stock===null?null:String(stock)};
+   }),
+   colorwork:COLORWORK.test(stitch),heavier:doubts.heavier&&{swatch:Number(doubts.heavier.swatch.toFixed(1)),total:Number(doubts.heavier.total.toFixed(1))},margin:amount(margin)??0});
+ }
  const yarnLines=record.yarns.map((y,i)=>{
   const used=usedWeight(y.usage),stock=amount(have[i]);
   return `- 실 ${i+1}${trimmed(y.name)?` (${trimmed(y.name)})`:""}: 스와치에 쓴 무게 ${known(used===null?"":Number(used.toFixed(3)),"g")}${used!==null&&held&&Number(y.strands)>1?`(${y.strands}합 전부)`:""}, 라벨 ${product(y.labelGrams,y.labelMeters)?`${y.labelGrams}g ${y.labelMeters}m`:"모름"}, 가지고 있는 양 ${stock===null?"모름":stock+"g"}`;
  });
- return `첨부한 뜨개 도안을 내가 고른 사이즈로 뜰 때 실이 몇 g 필요한지 계산해 줘.
+ return `첨부한 뜨개 도안을 내가 고른 사이즈로 뜰 때 실이 몇 g, 몇 m 필요한지 계산해 줘.
 
 [내 정보]
 - 뜰 사이즈: ${trimmed(size)||"(여기에 적기)"}
@@ -116,12 +137,13 @@ export function yarnPrompt(record,{size="",change="",stitch="",margin="10",have=
 - 내 스와치 무늬: ${trimmed(stitch)||"모름"}
 - 내 스와치 전체: ${known(swatch.stitches,"코")} × ${known(swatch.rows,"단")}, 가로 ${known(swatch.width,"cm")} × 세로 ${known(swatch.height,"cm")}${record.usage?.measured?" (측정 기록에서 가져온 값이라 스와치의 일부일 수 있음)":""}
 - 내 게이지(10×10cm, ${!m||m.stage==="미지정"?"측정 상태 모름":m.stage==="사용자 지정"?trimmed(m.custom)||m.stage:m.stage}): ${known(per10(m?.stitches,m?.width),"코")} × ${known(per10(m?.rows,m?.height),"단")}
-${yarnLines.join("\n")}${record.yarns.length>1?stitch.includes("배색")?"\n- 배색이야. 위의 실을 코마다 바꿔 가며 떴어.":"\n- 합사야. 위의 실을 모두 함께 잡고 한 코로 떴어. 배색이 아니야.":""}${doubts.heavier?`\n- 완성 스와치 무게는 ${Number(doubts.heavier.swatch.toFixed(1))}g인데 쓴 실은 모두 ${Number(doubts.heavier.total.toFixed(1))}g이야. 무게를 잘못 쟀을 수 있어.`:""}
+${yarnLines.join("\n")}${record.yarns.length>1?COLORWORK.test(stitch)?"\n- 배색이야. 위의 실을 코마다 바꿔 가며 떴어.":"\n- 합사야. 위의 실을 모두 함께 잡고 한 코로 떴어. 배색이 아니야.":""}${doubts.heavier?`\n- 완성 스와치 무게는 ${Number(doubts.heavier.swatch.toFixed(1))}g인데 쓴 실은 모두 ${Number(doubts.heavier.total.toFixed(1))}g이야. 무게를 잘못 쟀을 수 있어.`:""}
 - 여유분: ${amount(margin)??0}%
 
 [시작하기 전에]
 - 도안에서 내 사이즈를 찾아, 여러 숫자 중 몇 번째 숫자를 읽을지 먼저 확인해.
 - 사이즈, 게이지, 스와치에 쓴 실 무게가 비었거나 도안에서 안 보이는 부분이 있으면, 계산하지 말고 무엇이 필요한지 물어봐 줘. 짐작해서 채우지 마.
+- 라벨이 "모름"인 실이 있어도 멈추지 마. 실 이름으로 제조사나 판매처에 적힌 한 볼의 무게와 길이를 검색해서 써. 실제로 찾은 값만 쓰고, 이름이 비슷한 다른 실의 값을 쓰거나 짐작하지 마.
 - 스와치의 코수와 단수만 모르면 묻지 말고, 스와치 가로·세로와 내 게이지로 구해 줘. 가로·세로도 모르면 물어봐 줘.
 - 스와치 크기가 일부일 수 있다고 적혀 있으면, 스와치 전체를 잰 값인지 먼저 물어봐 줘. 일부만 잰 크기로 계산하면 실이 너무 많게 나와.
 - 사이즈를 치수로 적었는데 몸 둘레인지 완성 둘레인지 분명하지 않으면 물어봐 줘.
@@ -142,7 +164,9 @@ ${yarnLines.join("\n")}${record.yarns.length>1?stitch.includes("배색")?"\n- �
    - 합사는 모든 실이 모든 코에 들어가. 실마다 전체 코 수로 따로 계산하고, 합수를 다시 곱하지 마.
    - 합사는 모든 가닥이 거의 같은 길이로 들어가. 스와치에 쓴 무게를 길이로 바꿔 합수로 나눈 값이 실끼리 20% 넘게 다르면 저울 오차야. 가장 긴 실의 길이에 다른 실을 맞춰 필요한 무게를 다시 구하고, 그 값만 답해.
    - 배색은 색마다 계산해. 스와치에서 그 색으로 뜬 코 수로 나눈 1,000코당 무게에, 도안에서 그 색으로 뜨는 코 수를 곱해. 스와치의 색별 코 수를 모르면 물어봐 줘.
-   - 라벨의 무게와 길이를 아는 실은 필요한 길이(m)도 구해 줘. 필요한 무게 × 라벨 길이 ÷ 라벨 무게.
+   - 실마다 필요한 길이(m)도 꼭 구해 줘. 필요한 무게 × 라벨 길이 ÷ 라벨 무게, 1m 단위로 올림.
+   - 라벨을 검색해도 못 찾은 실이 합사라면, 길이를 아는 다른 실의 한 가닥 길이에 이 실의 합수를 곱해 줘. 합수가 안 적혀 있으면 1가닥이야.
+   - 그래도 길이를 구할 수 없으면 길이 칸에 "라벨 필요"라고 적어.
 5. 덧셈과 곱셈은 코드 실행 기능이 있으면 그걸로, 없으면 한 번 더 계산해서 확인해 줘.
 
 [검토]
@@ -151,7 +175,7 @@ ${yarnLines.join("\n")}${record.yarns.length>1?stitch.includes("배색")?"\n- �
 
 [답하는 형식]
 계산과 검토는 끝까지 하되, 과정은 쓰지 말고 아래 네 가지만 짧게 답해 줘. 인사말, 다른 표, 덧붙이는 설명은 빼 줘.
-1. 필요한 실: 표 하나. 실 | 필요한 무게(g) | 필요한 길이(m). 가지고 있는 양을 적은 실이 있을 때만 "부족한 무게(g)" 칸을 더해. 실마다 숫자는 하나만 적어.
+1. 필요한 실: 표 하나. 실 | 필요한 무게(g) | 필요한 길이(m). 가지고 있는 양을 적은 실이 있을 때만 "부족한 무게(g)" 칸을 더해. 실마다 숫자는 하나만 적고, 길이 칸은 비워 두지 마. 라벨을 검색한 실은 표 아래에 "검색한 라벨: 실 이름, 무게 g, 길이 m, 찾은 곳"을 한 줄로 적어. "라벨 필요"인 실은 라벨에 적힌 무게와 길이를 알려 달라고 한 줄로 적어.
 2. 게이지북에 적을 값: 예상 작업 코수 (  )코, 여유분 (  )%
 3. 내 게이지로 뜬 완성 크기: 표 하나. 부위 | 도안 | 내 게이지. 부위는 가슴둘레, 전체 기장, 소매 길이(옷이 아니면 가로, 세로). 표 아래에 도안보다 얼마나 크거나 작은지 한 줄로 쉽게 풀어 써. 가로가 5% 넘게 다르면, 같은 도안에서 내가 원하는 크기에 가장 가까운 사이즈와 그 사이즈를 내 게이지로 뜬 가슴둘레도 알려 줘.
 4. 확인할 점: 결과가 크게 달라질 수 있는 것만 가장 중요한 순서로 3개까지, 한 줄에 하나씩. 도안 소요량과 20% 넘게 다르면 꼭 넣어 줘. 없으면 "없음"
@@ -196,7 +220,7 @@ export function mountGaugebook(root, listProjects) {
   const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
   const yarn=()=>({name:"",maker:"",color:"",strands:1});
   const measure=()=>({id:id(),stage:"미지정",custom:"",date:today(),width:"",height:"",stitches:"",rows:"",same:false});
-  const fresh=()=>withUsage({name:"",note:"",mode:"단사",yarns:[yarn()],needle:{size:"",type:"",brand:"",material:""},measurements:[measure()],photos:[]});
+  const fresh=()=>withUsage({name:"",note:"",currency:localeCurrency(getLocale()),mode:"단사",yarns:[yarn()],needle:{size:"",type:"",brand:"",material:""},measurements:[measure()],photos:[]});
    const stages=["미지정","세탁 전","세탁 후 완전 건조","블로킹 후 완전 건조","사용자 지정"];
   const stateName=m=>m.stage==="사용자 지정"?(m.custom||m.stage):m.stage;
   const latest=r=>r.measurements[r.measurements.length-1];
@@ -299,7 +323,7 @@ export function mountGaugebook(root, listProjects) {
    return `<div class="fields">${sizeFields.map(([key,title,step])=>measured?`<label class="field">${title}<input data-size="${key}" value="${esc(size[key])}" readonly></label>`:number("usage."+key,title,step)).join("")}</div><p class="muted">${!measured?"가로와 세로는 완전히 마른 뒤에 재세요. 전체 코수와 단수를 모르면 비워 두세요. 전체 크기와 게이지로 계산합니다.":n?`세탁 후 완전히 말린 측정 기록 ${n}의 값을 씁니다. 스와치의 일부만 쟀다면 체크를 풀고 전체 크기를 적으세요.`:"세탁 후 완전 건조로 표시한 측정 기록이 없습니다. 측정 상태를 바꾸거나, 체크를 풀고 직접 적으세요."}</p>`;
   }
   function usagePanel(){
-   return `<section class="panel usage"><h2>실 소요량 <small>선택 입력</small></h2><p class="muted">게이지를 잰 구간이 아니라 스와치 전체를 기준으로 적으세요.</p><h3>스와치 전체 크기</h3>${check("usage.measured","세탁 후 건조한 측정 기록 그대로 가져오기 (스와치 전체를 쟀을 때만)")}<div id="usage-size">${usageSize()}</div>${draft.yarns.map((y,i)=>`<div class="sep"></div><h3 id="usage-yarn-${i}">${esc(yarnTitle(y,i))}</h3><div class="fields">${number(`yarns.${i}.usage.before`,"작업 전 무게 (g)")}${number(`yarns.${i}.usage.after`,"작업 후 무게 (g)")}</div>`).join("")}<p class="muted">콘사는 지관째 재도 됩니다. 작업 전과 후를 똑같이 지관째 재면 지관 무게는 저절로 빠집니다. 여러 볼을 썼거나 같은 실을 여러 합으로 떴으면 무게를 모두 더해 적으세요. 1g 단위 저울은 작은 스와치에서 오차가 크니 0.1g 단위로 재는 것이 좋습니다.</p><div class="sep"></div><h3>완전히 마른 스와치 무게</h3><div class="fields">${number("usage.unwashed","세탁 전 (g)")}${number("usage.washed","세탁 후 (g)")}</div><div class="result" id="usage-result">${usageResult(draft)}</div></section>`;
+   return `<section class="panel usage"><h2>실 소요량 <small>선택 입력</small></h2><p class="muted">게이지를 잰 구간이 아니라 스와치 전체를 기준으로 적으세요.</p><h3>스와치 전체 크기</h3>${check("usage.measured","세탁 후 건조한 측정 기록 그대로 가져오기 (스와치 전체를 쟀을 때만)")}<div id="usage-size">${usageSize()}</div>${draft.yarns.map((y,i)=>`<h3 id="usage-yarn-${i}">${esc(yarnTitle(y,i))}</h3><div class="fields">${number(`yarns.${i}.usage.before`,"작업 전 무게 (g)")}${number(`yarns.${i}.usage.after`,"작업 후 무게 (g)")}</div>`).join("")}<p class="muted">콘사는 지관째 재도 됩니다. 작업 전과 후를 똑같이 지관째 재면 지관 무게는 저절로 빠집니다. 여러 볼을 썼거나 같은 실을 여러 합으로 떴으면 무게를 모두 더해 적으세요. 1g 단위 저울은 작은 스와치에서 오차가 크니 0.1g 단위로 재는 것이 좋습니다.</p><h3>완전히 마른 스와치 무게</h3><div class="fields">${number("usage.unwashed","세탁 전 (g)")}${number("usage.washed","세탁 후 (g)")}</div><div class="result" id="usage-result">${usageResult(draft)}</div></section>`;
   }
   function photoPanel(){
    return `<section class="panel"><h2>편물 사진 <small>${draft.photos.length}/5</small></h2>${draft.photos.length?`<div class="photoStrip">${draft.photos.map((p,i)=>`<figure><button type="button" class="photo-open" data-act="zoom:${i}"><img src="${esc(src(p))}" alt="사진 ${i+1} 확대"></button><figcaption>${i?"":"대표 · "}측정 ${draft.measurements.findIndex(m=>m.id===p.measurement)+1}</figcaption>${i?btn("cover:"+i,"대표 지정"):""}${btn("replace:"+i,"교체")}${btn("remove:"+i,"삭제")}</figure>`).join("")}</div>`:""}<p class="muted">JPG, PNG, WebP · 장당 8MB 이하</p>${draft.measurements.length>1?`<label class="field">추가할 사진의 측정 기록<select id="photoMeasurement">${draft.measurements.map((m,i)=>`<option value="${m.id}" ${i===draft.measurements.length-1?"selected":""}>측정 ${i+1} · ${esc(stateName(m))}</option>`).join("")}</select></label>`:""}<div class="actions">${draft.photos.length<5?btn("upload","사진 추가")+btn("camera","카메라 촬영"):""}</div><input id="file" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden><input id="camera" type="file" accept="image/*" capture="environment" hidden></section>`;
@@ -309,15 +333,17 @@ export function mountGaugebook(root, listProjects) {
    const blend=fiberBlend(r);
    return blend?`<small>총 섬유 혼용률</small><br>${blend.missing?esc(blend.missing):`<strong>${esc(percents(blend.parts))}</strong>${blend.basis?`<br><small>${blend.basis}</small>`:""}`}`:"";
   }
-  const won=n=>Math.round(n).toLocaleString("ko-KR")+"원";
+  const price=(r,n)=>money(n,r.currency,getLocale());
+  const currencyName=code=>code==="KRW"?"원":code;
+  const priceHint=code=>code==="KRW"?"예: 12000":code==="JPY"?"예: 1200":"예: 12.50";
   const labelText=y=>product(y.labelGrams,y.labelMeters)?`${y.labelGrams}g ${y.labelMeters}m`:"";
   function yarnFields(y,i){
    const p="yarns."+i;
-   return `<div class="fields">${input(p+".name","실 이름")}${draft.mode==="합사"?number(p+".strands","합수","1",true):""}${input(p+".maker","제조사")}${input(p+".color","컬러명·색상번호")}</div><div class="fields pair">${number(p+".labelGrams","라벨 무게 (g)","any",false,'placeholder="예: 50"')}${number(p+".labelMeters","라벨 길이 (m)","any",false,'placeholder="예: 110"')}${number(p+".price","가격 (원)","any",false,'placeholder="예: 12000"')}</div><p class="muted">한 볼이나 한 콘의 라벨에 적힌 무게와 길이, 그 가격을 적으세요.</p><div class="fibers"><h4>섬유 혼용률</h4>${oldFiber(y)?`<p class="muted">이전 기록: ${esc(oldFiber(y))}</p>`:""}${y.fibers.map((f,j)=>`<div class="fiber">${input(`${p}.fibers.${j}.name`,"섬유 이름",{extra:'placeholder="예: 울"'})}${number(`${p}.fibers.${j}.percent`,"비율 (%)","any",false,'max="100" placeholder="예: 80"')}${y.fibers.length>1?`<button type="button" class="secondary-button danger" data-act="dropFiber:${i}.${j}" aria-label="실 ${i+1} 섬유 ${j+1} 삭제">삭제</button>`:""}</div>`).join("")}<div>${btn("addFiber:"+i,"＋ 섬유 추가")}</div></div>`;
+   return `<div class="fields compact">${input(p+".name","실 이름")}${draft.mode==="합사"?number(p+".strands","합수","1",true):""}${input(p+".maker","제조사")}${input(p+".color","컬러명·색상번호")}</div><div class="fields pair">${number(p+".labelGrams","라벨 무게 (g)","any",false,'placeholder="예: 50"')}${number(p+".labelMeters","라벨 길이 (m)","any",false,'placeholder="예: 110"')}${number(p+".price",`<span>가격 (<span data-currency-name>${currencyName(draft.currency)}</span>)</span>`,"any",false,`placeholder="${priceHint(draft.currency)}"`)}${i?"":select("currency","통화",currencies)}</div><p class="muted">한 볼이나 한 콘의 라벨에 적힌 무게와 길이, 그 가격을 적으세요.</p><div class="fibers"><h4>섬유 혼용률</h4>${oldFiber(y)?`<p class="muted">이전 기록: ${esc(oldFiber(y))}</p>`:""}${y.fibers.map((f,j)=>`<div class="fiber">${input(`${p}.fibers.${j}.name`,"섬유 이름",{extra:'placeholder="예: 울"'})}${number(`${p}.fibers.${j}.percent`,"비율 (%)","any",false,'max="100" placeholder="예: 80"')}${y.fibers.length>1?`<button type="button" class="secondary-button danger" data-act="dropFiber:${i}.${j}" aria-label="실 ${i+1} 섬유 ${j+1} 삭제">삭제</button>`:""}</div>`).join("")}<div>${btn("addFiber:"+i,"＋ 섬유 추가")}</div></div>`;
   }
   function form(){
-   main.innerHTML=head(draft.id?"게이지 수정":"새 게이지 등록")+`<form id="editor"><div class="layout"><aside>${photoPanel()}</aside><div><section class="panel"><h2>스와치 정보</h2><div class="fields">${input("name","스와치 이름",{extra:'placeholder="예: 겨울 가디건 스와치"'})}</div><div class="sep"></div>${select("mode","실 구성",["단사","합사"])}${draft.yarns.map((y,i)=>`<div class="sep"></div><h3>실 ${i+1}</h3>${yarnFields(y,i)}${draft.mode==="합사"&&draft.yarns.length>1?btn("dropYarn:"+i,"실 삭제"):""}`).join("")}${draft.mode==="합사"?btn("addYarn","＋ 실 추가"):""}<div class="result" id="blend-result">${blendResult(draft)}</div><div class="sep"></div><label class="field">메모<textarea data-path="note" rows="2">${esc(draft.note)}</textarea></label></section>
-   <section class="panel"><h2>바늘 정보</h2><div class="fields">${input("needle.size","바늘 크기",{extra:'placeholder="예: 4.5 mm"'})}${input("needle.type","바늘 종류",{extra:'placeholder="예: 줄바늘"'})}${input("needle.brand","바늘 브랜드")}${input("needle.material","바늘 재질")}</div></section>${draft.measurements.map(measurement).join("")}${usagePanel()}</div></div><div class="savebar"><button class="primary-button">기록 저장</button></div></form>`;
+   main.innerHTML=head(draft.id?"게이지 수정":"새 게이지 등록")+`<form id="editor"><div class="layout"><aside>${photoPanel()}</aside><div><section class="panel"><h2>스와치 정보</h2><div class="fields">${input("name","스와치 이름",{extra:'placeholder="예: 겨울 가디건 스와치"'})}</div>${select("mode","실 구성",["단사","합사"])}${draft.yarns.map((y,i)=>`<h3>실 ${i+1}</h3>${yarnFields(y,i)}${draft.mode==="합사"&&draft.yarns.length>1?btn("dropYarn:"+i,"실 삭제"):""}`).join("")}${draft.mode==="합사"?btn("addYarn","＋ 실 추가"):""}<div class="result" id="blend-result">${blendResult(draft)}</div><label class="field">메모<textarea data-path="note" rows="2">${esc(draft.note)}</textarea></label></section>
+   <section class="panel"><h2>바늘 정보</h2><div class="fields pair">${input("needle.size","바늘 크기",{extra:'placeholder="예: 4.5 mm"'})}${input("needle.type","바늘 종류",{extra:'placeholder="예: 줄바늘"'})}${input("needle.brand","바늘 브랜드")}${input("needle.material","바늘 재질")}</div></section>${draft.measurements.map(measurement).join("")}${usagePanel()}</div></div><div class="savebar"><button class="primary-button">기록 저장</button></div></form>`;
   }
   const dl=pairs=>`<dl>${pairs.map(([key,value])=>`<dt>${esc(key)}</dt><dd>${esc(value||"미지정")}</dd>`).join("")}</dl>`;
   function usageDetail(r){
@@ -330,11 +356,13 @@ export function mountGaugebook(root, listProjects) {
    const rows=yarnPlan(r,plan);
    if(rows.every(y=>y.need===null))return amount(plan.stitches)?"스와치의 실 무게와 전체 크기를 입력하면 계산합니다.":"예상 작업 코수를 입력하면 필요한 실을 계산합니다.";
    const margin=amount(plan.margin),costs=rows.map((y,i)=>yarnCost(r.yarns[i],y.need));
-   const cost=costs.includes(null)?"":`<p>필요한 양의 실값은 약 ${won(costs.reduce((sum,n)=>sum+n,0))}입니다. 볼이나 콘 단위로 사면 더 들 수 있습니다.</p>`;
+   const cost=costs.includes(null)?"":`<p>필요한 양의 실값은 약 ${price(r,costs.reduce((sum,n)=>sum+n,0))}입니다. 볼이나 콘 단위로 사면 더 들 수 있습니다.</p>`;
    return `<table><thead><tr><th scope="col">실</th><th scope="col">필요</th><th scope="col">보유</th><th scope="col">부족</th></tr></thead><tbody>${rows.map((y,i)=>`<tr><th scope="row">${esc(yarnTitle(y,i))}</th><td>${y.need===null?"—":y.need.toLocaleString("ko-KR")+"g"+meters(r.yarns[i],y.need)}</td><td>${y.have===null?"—":y.have.toLocaleString("ko-KR")+"g"}</td><td class="${y.short?"short":""}">${y.short===null?"—":y.short?y.short.toLocaleString("ko-KR")+"g"+meters(r.yarns[i],y.short):"없음"}</td></tr>`).join("")}</tbody></table>${cost}<p>${margin?`여유분 ${margin}%를 더한 `:""}예상값입니다. 무늬나 손땀이 달라지면 실제 사용량도 달라집니다.${rows.length>1?" 실마다 스와치와 같은 비율로 쓴다고 본 값입니다.":""}</p>${usageNotes(r)}`;
   }
   const noWanted={size:"",change:"",stitch:""};let wanted={...noWanted};
-  const promptText=(r,plan)=>yarnPrompt(r,{...wanted,margin:plan?.margin,have:plan?.have});
+  const promptText=(r,plan)=>yarnPrompt(r,{...wanted,margin:plan?.margin,have:plan?.have,locale:getLocale()});
+  const refreshPrompt=()=>{if($("#prompt-text"))$("#prompt-text").value=promptText(draft??records.find(r=>r.id===route()[1]),draft?.plans.find(p=>p.id===planId));};
+  signal.addEventListener("abort",subscribeLocale(refreshPrompt));
   function promptPanel(r,plan){
    const ready=yarnUsage(r).yarns.every(y=>y.used!==null),field=(key,title,hint)=>`<label class="field">${title}<input data-prompt="${key}" value="${esc(wanted[key])}" placeholder="${hint}"></label>`;
    return `<section class="panel usage"><h2>AI에게 실 소요량 물어보기</h2><p class="muted">도안에 모두 몇 코가 들어가는지 몰라도 됩니다. 아래를 적고 복사해, 쓰고 있는 AI에 도안과 함께 붙여 넣으세요. ${ready?"이 스와치의 값은 채워 두었습니다.":"먼저 실 소요량에 모든 실의 작업 전후 무게를 적어야 AI가 계산할 수 있습니다."}</p>${field("size","뜰 사이즈","예: M (완성 가슴둘레 100cm)")}${field("change","바꿔 뜰 부분","예: 소매 5cm 길게, 없으면 비워 두기")}${field("stitch","스와치 무늬","예: 메리야스뜨기, 배색뜨기")}<label class="field">복사할 내용<textarea id="prompt-text" rows="8" readonly>${esc(promptText(r,plan))}</textarea></label><p class="muted">도안은 저작권이 있어요. 디자이너가 AI 사용을 막았는지 먼저 확인하세요. 사이즈표와 뜨는 법처럼 필요한 쪽만 올리고, 이름이나 연락처가 적힌 쪽은 빼세요. AI의 학습 사용 설정도 끄는 것이 좋아요.</p><div class="actions">${btn("copyPrompt","프롬프트 복사","primary-button")}</div><p class="muted">AI가 알려 준 예상 작업 코수를 프로젝트 연결에 적으면 부족한 실까지 계산합니다. AI의 계산은 틀릴 수 있습니다. 이상하면 AI에게 계산표를 보여 달라고 해 확인하세요.</p></section>`;
@@ -347,7 +375,7 @@ export function mountGaugebook(root, listProjects) {
    const i=draft.plans.findIndex(p=>p.id===planId),plan=draft.plans[i],path="plans."+i;
    const choices=(projects??[]).filter(p=>p.deletedAt===null||p.key===plan.project);
    const missing=plan.project&&!choices.some(p=>p.key===plan.project);
-   main.innerHTML=`<div class="pageHead"><a class="back" href="#/gaugebook/record/${draft.id}">← ${esc(draft.name)}</a><h1>프로젝트에 필요한 실</h1></div>${projects===null?'<p class="muted">프로젝트 목록을 불러오지 못했습니다. 화면을 새로고침해 주세요.</p>':choices.length||missing?`<form id="planEditor"><section class="panel usage"><div class="fields"><label class="field">프로젝트<select data-path="${path}.project" required><option value="">선택해 주세요</option>${missing?`<option value="${esc(plan.project)}" selected>${esc(projectTitle(plan))}</option>`:""}${choices.map(p=>`<option value="${esc(p.key)}" ${p.key===plan.project?"selected":""}>${esc(p.title)}</option>`).join("")}</select></label>${number(path+".stitches","예상 작업 코수 (코수 × 단수의 합)","1",true)}${number(path+".margin","여유분 (%)","any",false,'max="100"')}</div><p class="muted">부분마다 평균 코수와 단수를 곱해 모두 더하세요. 예: 100코 × 120단 = 12,000코</p><div class="sep"></div><h3>가지고 있는 실</h3><div class="fields">${draft.yarns.map((y,k)=>number(`${path}.have.${k}`,esc(yarnTitle(y,k))+" (g)")).join("")}</div><p class="muted">선택 입력입니다. 콘사는 지관 무게를 빼고 적으세요.</p><div class="result" id="plan-result">${planResult(draft,plan)}</div></section><div class="savebar"><button class="primary-button">계산 저장</button></div></form>${promptPanel(draft,plan)}`:'<p class="muted">연결할 프로젝트가 없습니다. 먼저 도안을 프로젝트로 추가해 주세요.</p><div class="actions"><a class="primary-button" href="#/projects">프로젝트로 가기</a></div>'}`;
+   main.innerHTML=`<div class="pageHead"><a class="back" href="#/gaugebook/record/${draft.id}">← ${esc(draft.name)}</a><h1>프로젝트에 필요한 실</h1></div>${projects===null?'<p class="muted">프로젝트 목록을 불러오지 못했습니다. 화면을 새로고침해 주세요.</p>':choices.length||missing?`<form id="planEditor"><section class="panel usage"><div class="fields"><label class="field">프로젝트<select data-path="${path}.project" required><option value="">선택해 주세요</option>${missing?`<option value="${esc(plan.project)}" selected>${esc(projectTitle(plan))}</option>`:""}${choices.map(p=>`<option value="${esc(p.key)}" ${p.key===plan.project?"selected":""}>${esc(p.title)}</option>`).join("")}</select></label>${number(path+".stitches","예상 작업 코수 (코수 × 단수의 합)","1",true)}${number(path+".margin","여유분 (%)","any",false,'max="100"')}</div><p class="muted">부분마다 평균 코수와 단수를 곱해 모두 더하세요. 예: 100코 × 120단 = 12,000코</p><h3>가지고 있는 실</h3><div class="fields">${draft.yarns.map((y,k)=>number(`${path}.have.${k}`,esc(yarnTitle(y,k))+" (g)")).join("")}</div><p class="muted">선택 입력입니다. 콘사는 지관 무게를 빼고 적으세요.</p><div class="result" id="plan-result">${planResult(draft,plan)}</div></section><div class="savebar"><button class="primary-button">계산 저장</button></div></form>${promptPanel(draft,plan)}`:'<p class="muted">연결할 프로젝트가 없습니다. 먼저 도안을 프로젝트로 추가해 주세요.</p><div class="actions"><a class="primary-button" href="#/projects">프로젝트로 가기</a></div>'}`;
   }
   async function savePlan(){
    if(busy)return;
@@ -367,7 +395,7 @@ export function mountGaugebook(root, listProjects) {
    }finally{busy=false;}
   }
   function detail(r){
-   main.innerHTML=head(r.name)+`<div class="layout"><div>${cover(r)}<div class="photoStrip">${r.photos.map((p,i)=>`<button type="button" class="photo-open" data-act="zoom:${i}"><img src="${esc(src(p))}" alt="측정 ${r.measurements.findIndex(m=>m.id===p.measurement)+1} 사진 확대"></button>`).join("")}</div></div><div><div class="panel"><h2>최근 측정 게이지</h2><div class="result">${result(latest(r))}</div>${fiberBlend(r)?`<div class="result">${blendResult(r)}</div>`:""}<div class="actions detail-actions"><a class="primary-button" href="#/gaugebook/append/${r.id}">세탁 후 측정 추가</a><a class="secondary-button" href="#/gaugebook/edit/${r.id}">수정</a>${btn("pickFrom:"+r.id,"다른 스와치와 비교")}${btn("delete:"+r.id,"삭제","secondary-button danger")}</div></div><div class="panel"><h2>실과 바늘</h2>${dl([["실 구성",r.mode],...r.yarns.map((y,i)=>[`실 ${i+1}`,[y.name,`${y.strands}합`,y.maker,y.color,labelText(y),amount(y.price)===null?"":won(y.price),percents(yarnFibers(y))||oldFiber(y)].filter(Boolean).join(" · ")]),["바늘",[needle(r),r.needle.type,r.needle.brand,r.needle.material].filter(Boolean).join(" · ")],["메모",r.note]])}</div>${usageDetail(r)}${promptPanel(r)}${plansPanel(r)}${r.measurements.map((m,i)=>`<div class="panel"><h2>측정 ${i+1} · ${esc(stateName(m))}</h2>${dl([["측정일",m.date],["실측값",`${m.width} × ${m.height} cm · ${m.stitches}코 × ${m.rows}단`],...(i?[["첫 측정과 동일한 구간",m.same?"확인":"미확인"]]:[])])}<div class="result">${result(m)}</div></div>`).join("")}</div></div>`;
+   main.innerHTML=head(r.name)+`<div class="layout"><div>${cover(r)}<div class="photoStrip">${r.photos.map((p,i)=>`<button type="button" class="photo-open" data-act="zoom:${i}"><img src="${esc(src(p))}" alt="측정 ${r.measurements.findIndex(m=>m.id===p.measurement)+1} 사진 확대"></button>`).join("")}</div></div><div><div class="panel"><h2>최근 측정 게이지</h2><div class="result">${result(latest(r))}</div>${fiberBlend(r)?`<div class="result">${blendResult(r)}</div>`:""}<div class="actions detail-actions"><a class="primary-button" href="#/gaugebook/append/${r.id}">세탁 후 측정 추가</a><a class="secondary-button" href="#/gaugebook/edit/${r.id}">수정</a>${btn("pickFrom:"+r.id,"다른 스와치와 비교")}${btn("delete:"+r.id,"삭제","secondary-button danger")}</div></div><div class="panel"><h2>실과 바늘</h2>${dl([["실 구성",r.mode],...r.yarns.map((y,i)=>[`실 ${i+1}`,[y.name,`${y.strands}합`,y.maker,y.color,labelText(y),amount(y.price)===null?"":price(r,y.price),percents(yarnFibers(y))||oldFiber(y)].filter(Boolean).join(" · ")]),["바늘",[needle(r),r.needle.type,r.needle.brand,r.needle.material].filter(Boolean).join(" · ")],["메모",r.note]])}</div>${usageDetail(r)}${promptPanel(r)}${plansPanel(r)}${r.measurements.map((m,i)=>`<div class="panel"><h2>측정 ${i+1} · ${esc(stateName(m))}</h2>${dl([["측정일",m.date],["실측값",`${m.width} × ${m.height} cm · ${m.stitches}코 × ${m.rows}단`],...(i?[["첫 측정과 동일한 구간",m.same?"확인":"미확인"]]:[])])}<div class="result">${result(m)}</div></div>`).join("")}</div></div>`;
   }
   function comparison(list){
    const base=gauge(latest(list[0]));
@@ -433,7 +461,7 @@ export function mountGaugebook(root, listProjects) {
   root.addEventListener("input",e=>{
    const el=e.target;
    if(el.dataset.filter){filters[el.dataset.filter]=el.value;cards();return;}
-   if(el.dataset.prompt){wanted[el.dataset.prompt]=el.value;$("#prompt-text").value=promptText(draft??records.find(r=>r.id===route()[1]),draft?.plans.find(p=>p.id===planId));return;}
+   if(el.dataset.prompt){wanted[el.dataset.prompt]=el.value;refreshPrompt();return;}
    if(!el.dataset.path||!draft)return;
    const path=el.dataset.path.split("."),key=path.pop(),obj=path.reduce((o,k)=>o[k],draft);
    obj[key]=el.type==="checkbox"?el.checked:el.value;
@@ -468,6 +496,9 @@ export function mountGaugebook(root, listProjects) {
     if(draft.mode==="단사"){draft.yarns=draft.yarns.slice(0,1);draft.yarns[0].strands=1;draft.plans.forEach(p=>p.have.splice(1));}
     if(draft.mode==="합사"&&draft.yarns.length===1){draft.yarns.push(yarn());draft=withUsage(draft);}
     form();
+   }else if(el.dataset.path==="currency"){
+    root.querySelectorAll("[data-currency-name]").forEach(name=>{name.textContent=currencyName(draft.currency);});
+    root.querySelectorAll('[data-path$=".price"]').forEach(field=>{field.placeholder=priceHint(draft.currency);});
    }else if(el.dataset.path?.endsWith(".stage"))form();
    else if(el.dataset.path?.endsWith(".same")){form();$(`[data-path="${el.dataset.path}"]`).focus();}
   },{signal});

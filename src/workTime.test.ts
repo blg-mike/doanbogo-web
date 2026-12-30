@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatWorkTime, formatWorkTimeHoursMinutes, isWorkDateKey, localWorkDateKey, normalizeWorkTimeDays, parseManualWorkTime, persistedWorkTimeBase, splitWorkTimeSession, summarizeWorkTime, workTimeChartAxisTicks, workTimeChartBuckets } from './workTime'
+import { formatWorkTime, formatWorkTimeHoursMinutes, isWorkDateKey, localWorkDateKey, normalizeWorkTimeDays, parseManualWorkTime, persistedWorkTimeBase, splitWorkTimeSession, summarizeWorkTime, workTimeChartAxisTicks, workTimeChartBuckets, workTimeChartLabelStep } from './workTime'
 
 describe('work time formatting', () => {
   it('shows hours, minutes, and seconds without wrapping long totals', () => {
@@ -97,6 +97,13 @@ describe('work time formatting', () => {
 
   it('builds readable time-axis ticks for empty, equal, and large work totals', () => {
     expect(workTimeChartAxisTicks(0)).toEqual([0])
+    expect(workTimeChartLabelStep('day', 7, 260)).toBe(2)
+    expect(workTimeChartLabelStep('day', 7, 600)).toBe(1)
+    expect(workTimeChartLabelStep('day', 30, 260)).toBe(6)
+    expect(workTimeChartLabelStep('day', 30, 800)).toBe(6)
+    expect(workTimeChartLabelStep('week', 8, 260)).toBe(2)
+    expect(workTimeChartLabelStep('month', 12, 260)).toBe(2)
+    expect(workTimeChartLabelStep('month', 12, 0)).toBe(1)
     expect(workTimeChartAxisTicks(60 * 60_000)).toEqual([60, 45, 30, 15, 0].map((minutes) => minutes * 60_000))
     expect(workTimeChartAxisTicks(10_000 * 60 * 60_000)).toEqual([600_000, 450_000, 300_000, 150_000, 0].map((minutes) => minutes * 60_000))
   })

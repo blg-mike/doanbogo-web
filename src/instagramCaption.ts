@@ -17,6 +17,13 @@ function formatNumericText(value?: string) {
   return formatNumber(Number(value.trim().replace(',', '.')))
 }
 
+/** 사용자가 단위까지 적은 값('200g', '3볼')에는 단위를 다시 붙이지 않는다. */
+function withUnit(value: string | undefined, unit: string) {
+  const text = value?.trim()
+  if (!text) return ''
+  return /\p{L}$/u.test(text) ? text : `${formatNumericText(text)}${unit}`
+}
+
 function modificationCaption(item: KnittingReport['modifications'][number]) {
   const details = [item.memo, item.changed].map((value) => value.trim()).filter(Boolean)
   const content = [item.section, ...(details.length ? details : [item.original])].map((value) => value.trim()).filter(Boolean)
@@ -42,7 +49,7 @@ export function buildInstagramCaption(report: KnittingReport, selected: Instagra
   }
   if (include.has('usage')) {
     sections.push(report.yarns.map((yarn) => {
-      const amount = [yarn.usedSkeins && `${formatNumericText(yarn.usedSkeins)}${t('볼')}`, yarn.usedWeight && `${formatNumericText(yarn.usedWeight)}g`, yarn.usedMeters && `${formatNumericText(yarn.usedMeters)}m`].filter(Boolean).join(' · ')
+      const amount = [withUnit(yarn.usedSkeins, t('볼')), withUnit(yarn.usedWeight, 'g'), withUnit(yarn.usedMeters, 'm')].filter(Boolean).join(' · ')
       return amount ? `${t('사용량')}\n${amount}` : ''
     }).filter(Boolean).join('\n'))
   }

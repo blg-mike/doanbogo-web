@@ -115,6 +115,14 @@ export function workTimeChartBuckets(days: readonly DocumentWorkTimeDay[], mode:
   return buckets
 }
 
+/** 막대 아래 날짜가 서로 겹치지 않도록 몇 칸마다 적을지 정한다. 가장 최근 막대에는 항상 적는다. */
+export function workTimeChartLabelStep(mode: WorkTimeChartMode, count: number, chartWidth: number) {
+  const minimum = count === 30 ? 6 : 1
+  if (chartWidth <= 0 || count <= 0) return minimum
+  const labelWidth = mode === 'month' ? 36 : 52
+  return Math.max(minimum, Math.ceil(labelWidth * count / chartWidth))
+}
+
 export function workTimeChartAxisTicks(maxElapsedMs: number) {
   const maxMinutes = Math.ceil(Math.max(0, maxElapsedMs) / 60_000)
   if (!maxMinutes) return [0]

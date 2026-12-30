@@ -444,7 +444,7 @@ html.viewer-viewport-locked .viewer-shell { height: 100dvh; min-height: 0; flex:
 .progress-line-overlay { position: absolute; inset: 0; pointer-events: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .progress-line-overlay > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; touch-action: none; }
 .progress-line-overlay button, .progress-line-overlay input, .progress-line-overlay select { pointer-events: auto; }
-.progress-line-popover-layer { position: absolute; z-index: 20; inset: 0; pointer-events: none; }
+.progress-line-popover-layer { position: absolute; z-index: 31; inset: 0; pointer-events: none; }
 .progress-line-menu { position: absolute; z-index: 2; box-sizing: border-box; width: 244px; max-width: calc(100% - 16px); max-height: 430px; display: grid; gap: 3px; overflow: auto; overscroll-behavior: contain; padding: 8px; border: 1px solid #e6eaf1; border-radius: 14px; color: #1f2a3c; background: rgba(255,255,255,.98); box-shadow: 0 8px 28px rgba(27,35,51,.2); pointer-events: auto; }
 .progress-line-menu > button, .progress-line-menu > label { min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 4px 9px; border: 0; border-radius: 8px; color: inherit; background: transparent; font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
 .progress-line-menu > button:hover:not(:disabled) { background: #f1f4fa; }
@@ -1916,6 +1916,7 @@ html.viewer-viewport-locked .viewer-shell { height: 100dvh; min-height: 0; flex:
 .viewer-shell.focus-view > .viewer-header, .viewer-shell.focus-view > .viewer-footer { display: none; }
 .viewer-shell.focus-view .viewer-floating-layer { visibility: hidden; pointer-events: none; }
 .viewer-shell.focus-view .viewer-zoom-hint { display: none; }
+.viewer-shell.focus-view .pane-loading-refresh { place-items: start; padding-top: 36px; }
 .viewer-footer-mobile-controls { display: none; }
 
 @media (max-width: 600px) {

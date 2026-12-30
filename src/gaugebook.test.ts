@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
-import { fiberBlend, listProjectPlans, needleSize, pickUpText, swatchSize, usageError, washedMeasurement, weighingDoubts, withUsage, yarnCost, yarnLength, yarnPlan, yarnPrompt, yarnUsage } from './gaugebook.js'
+import { fiberBlend, listProjectPlans, localeCurrency, money, needleSize, pickUpText, swatchSize, usageError, washedMeasurement, weighingDoubts, withUsage, yarnCost, yarnLength, yarnPlan, yarnPrompt, yarnUsage } from './gaugebook.js'
 
 describe('gaugebook needle size', () => {
   it('adds mm to plain numbers, including sizes saved before free text was allowed', () => {
@@ -154,10 +154,39 @@ describe('gaugebook AI prompt', () => {
     expect(text).toContain('실 1 (메리노): 스와치에 쓴 무게 8g, 라벨 50g 110m, 가지고 있는 양 300g')
     expect(text).toContain('실 2: 스와치에 쓴 무게 모름, 라벨 모름, 가지고 있는 양 모름')
     expect(text).toContain('- 여유분: 5%')
+    expect(text).toContain('실이 몇 g, 몇 m 필요한지')
+    expect(text).toContain('실마다 필요한 길이(m)도 꼭 구해 줘')
+    expect(text).toContain('길이 칸은 비워 두지 마')
     expect(yarnPrompt(record)).toContain('- 뜰 사이즈: (여기에 적기)')
     expect(yarnPrompt(record)).toContain('- 바꿔 뜰 부분(기장, 소매 길이 등): 없음\n- 내 스와치 무늬: 모름')
     expect(yarnPrompt(record, { change: '소매 5cm 길게', stitch: '메리야스뜨기' })).toContain('소매 5cm 길게\n- 내 스와치 무늬: 메리야스뜨기')
     expect(yarnPrompt({ yarns: [{}] })).not.toContain('합사야')
+  })
+
+  it.each(['en', 'ja', 'de', 'da', 'nb', 'fi'] as const)('writes the whole prompt in %s without Korean left over', (locale) => {
+    const record = {
+      mode: '합사',
+      yarns: [{ name: 'Merino', strands: '2', labelGrams: '50', labelMeters: '110', usage: { before: '50', after: '42' } }, {}],
+      usage: { width: '12', height: '15', washed: '20', measured: false },
+      measurements: [{ stage: '세탁 후 완전 건조', stitches: '22', rows: '30', width: '11', height: '10' }],
+    }
+    const text = yarnPrompt(record, { size: 'M', margin: '5', have: ['300'], locale })
+    expect(text).not.toMatch(/[가-힣]|undefined|\bnull\b|\[object/)
+    for (const value of ['Merino', '50 g / 110 m', '300', '(m)', '(g)']) expect(text).toContain(value)
+    // 순서가 있는 계산·답변 항목 수가 한국어 원문과 같아야 규칙이 빠지지 않는다.
+    const shape = (prompt: string) => prompt.split('\n').map((line) => /^(\[|- | {3}- |\d\.)/.exec(line)?.[0] ?? '').join('|')
+    expect(shape(text)).toBe(shape(yarnPrompt(record, { size: 'M', margin: '5', have: ['300'] })))
+    expect(yarnPrompt({ yarns: [{}, {}] }, { locale, stitch: { en: 'Fair Isle', ja: '配色編み', de: 'Farbmuster', da: 'farvestrik', nb: 'fargestrikk', fi: 'kirjoneule' }[locale] })).not.toBe(yarnPrompt({ yarns: [{}, {}] }, { locale }))
+  })
+
+  it('keeps saved prices in won and formats other currencies for the language', () => {
+    expect(withUsage({ yarns: [] })).toMatchObject({ currency: 'KRW' })
+    expect(withUsage({ currency: 'EUR', yarns: [] })).toMatchObject({ currency: 'EUR' })
+    expect(money(12000)).toBe('12,000원')
+    expect(money(12.5, 'USD', 'en')).toBe('$12.50')
+    expect(money(12.5, 'EUR', 'de').replace(/\s/, ' ')).toBe('12,50 €')
+    expect(money(12000, 'KRW', 'en')).toBe('₩12,000')
+    expect((['ko', 'en', 'ja', 'de', 'da', 'nb', 'fi'] as const).map(localeCurrency)).toEqual(['KRW', 'USD', 'JPY', 'EUR', 'DKK', 'NOK', 'EUR'])
   })
 
   it('shows the edge pick-up ratio with the report calculation', () => {

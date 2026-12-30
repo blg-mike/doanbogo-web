@@ -16,6 +16,8 @@ describe('Instagram report caption', () => {
     expect(caption).toContain('도안\n봄 가디건')
     expect(caption).toContain('Yarn\n실가게 메리노 크림 1012')
     expect(caption).toContain('4.3볼 · 215g · 850m')
+    const typedUnits = { ...report, yarns: [{ ...report.yarns[0], usedSkeins: '3타래', usedWeight: ' 200g ', usedMeters: '약 640 m' }] }
+    expect(buildInstagramCaption(typedUnits)).toContain('3타래 · 200g · 약 640 m')
     expect(caption).toContain('다음에는 소매를 짧게 뜨기')
     expect(caption).toContain('#봄가디건 #뜨개기록 #니트피크 #knitpeek')
     expect(caption).not.toContain('개인 메모')
