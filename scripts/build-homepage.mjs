@@ -28,6 +28,8 @@ const copiedAssets = {
   'finished-knit.webp': 'homepage/finished-knit.webp',
   'viewer.png': 'homepage/viewer.png',
   'logo.png': 'brand/logo.png',
+  'wordmark-ko.png': 'brand/wordmark-ko.png',
+  'wordmark-en.png': 'brand/wordmark-en.png',
   'favicon.png': 'brand/favicon.png',
   'yarn-gift-icon.png': 'viewer/yarn-gift-icon.png',
 }
@@ -48,6 +50,8 @@ const legalDocuments = await Promise.all(legalTypes.flatMap((type) => legalLocal
 
 const siteCss = stylesheet
   .replace('../assets/homepage/generated-icons.png', './generated-icons.png')
+  .replace('../assets/brand/wordmark-ko.png', './wordmark-ko.png')
+  .replace('../assets/brand/wordmark-en.png', './wordmark-en.png')
   .replace('@@PRETENDARD_FONT@@', './PretendardVariable.woff2')
 if (siteCss.includes('@@PRETENDARD_FONT@@') || siteCss.includes('../assets/')) throw new Error('The homepage stylesheet still references source asset paths.')
 

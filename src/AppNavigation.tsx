@@ -3,6 +3,7 @@ import type { LocaleKey } from './locales/index'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { Ruler, FileText, FolderOpen, MoreHorizontal } from 'lucide-react'
+import BrandWordmark from './BrandWordmark'
 import WorkspaceLanguageSelect from './WorkspaceLanguageSelect'
 import { useLocale } from './locales'
 import { openAnalyticsSettings } from './analytics'
@@ -39,7 +40,7 @@ export default function AppNavigation({ active }: { active: AppSection }) {
   const gaugeLabel = {ko:'게이지북',en:'Gaugebook',ja:'ゲージ記録',de:'Maschenproben',da:'Strikkeprøver',nb:'Strikkeprøver',fi:'Mallitilkut'}[locale]
   return <>
     <aside className="app-sidebar" aria-label={t("주 메뉴")}>
-      <a href={homepageHref} className="app-sidebar-brand" aria-label={t("도안보고 홈")}><img src={yyLogo} alt="" /><strong>{t("도안보고")}</strong></a>
+      <a href={homepageHref} className="app-sidebar-brand" aria-label={t("도안보고 홈")}><img src={yyLogo} alt="" /><BrandWordmark /></a>
       <nav>{links.map(({ to, label, icon: Icon, section }) => <NavLink key={to} to={to} className={active === section ? 'active' : ''}><Icon size={18} /><span>{label === '게이지북' ? gaugeLabel : t(label)}</span></NavLink>)}</nav>
       <div className="app-sidebar-footer"><small>{t("나의 뜨개 작업을")}<br />{t("한곳에서 관리해요.")}</small><WorkspaceLanguageSelect className="app-sidebar-language" /><CoffeeSupportLink className="app-sidebar-coffee" /><AnalyticsSettingsButton className="app-sidebar-analytics" /></div>
     </aside>

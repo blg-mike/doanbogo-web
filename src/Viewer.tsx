@@ -7,6 +7,7 @@ import { ArrowLeft, Bell, Bookmark, Check, ChevronDown, ChevronLeft, ChevronRigh
 import { createPortal } from 'react-dom'
 import BrandLoading from './BrandLoading'
 import { AnimatedNumber } from './AnimatedNumber'
+import BrandWordmark from './BrandWordmark'
 import yyLogo from '../assets/brand/logo.png'
 import yarnGiftIcon from '../assets/viewer/yarn-gift-icon.png'
 import viewerToolsIcon from '../assets/viewer/viewer-tools-icon.png'
@@ -3305,7 +3306,7 @@ export default function Viewer() {
       {!reportMode && counterAlertPending && <CounterAlertToast key={`${id}:${currentCounterAlerts.key}`} alerts={currentCounterAlerts.alerts} counters={counters} />}
       {focusView && !reportMode && <button ref={focusRestoreButtonRef} type="button" className="viewer-focus-restore" aria-label={t('집중 보기 끄기')} title={t('집중 보기 끄기')} onClick={toggleFocusView}><Maximize2 size={20} /><span>{t('집중 보기 끄기')}</span></button>}
       <header className="viewer-header">
-        <div className="viewer-brand"><img src={yyLogo} alt={t("도안보고 로고")} /><small>{t("YY공동제작")}</small></div>
+        <div className="viewer-brand"><img src={yyLogo} alt={t("도안보고 로고")} /><BrandWordmark /></div>
         <button className="viewer-back" aria-label={t('저장하고 나가기')} disabled={timerSaving || viewerExitSaving} onClick={() => void requestViewerExit()}><ArrowLeft size={20} /><span>{t('저장하고 나가기')}</span></button>
         <div className="viewer-title"><div className="viewer-title-name"><button type="button" className="viewer-title-name-button" title={displayDocumentName} onClick={() => { setRenameDraft(displayDocumentName); setRenameError(''); setRenameDialog(true) }}><strong>{displayDocumentName}</strong></button><button type="button" className="viewer-title-edit" aria-label={t("이름 변경")} title={t("이름 변경")} onClick={() => { setRenameDraft(displayDocumentName); setRenameError(''); setRenameDialog(true) }}><Pencil size={14} /></button></div>{reportMode && <span>{t('뜨개보고서')}</span>}</div>
         <div className="viewer-header-actions">

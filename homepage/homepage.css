@@ -76,6 +76,8 @@ p { overflow-wrap: anywhere; text-wrap: pretty; }
 .header-inner { display: flex; min-height: 88px; align-items: center; justify-content: space-between; gap: 24px; }
 .brand { display: inline-flex; flex: none; min-height: 44px; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; letter-spacing: -.04em; }
 .brand img { width: 36px; height: 36px; object-fit: contain; }
+.brand span { --wordmark: url("../assets/brand/wordmark-ko.png"); width: 4.45em; height: 1.06em; overflow: hidden; color: transparent; background: var(--wordmark) left center / contain no-repeat; white-space: nowrap; }
+html:not([lang="ko"]) .brand span { --wordmark: url("../assets/brand/wordmark-en.png"); width: 5.3em; }
 .desktop-nav { display: flex; align-items: center; gap: 22px; }
 .desktop-nav a, .footer-nav a { display: inline-flex; min-height: 44px; align-items: center; color: var(--color-text-secondary); font-size: 14px; }
 .header-actions { display: flex; min-width: 0; align-items: center; gap: 16px; }
