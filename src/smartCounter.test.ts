@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { advanceLinkedCounters, applyTaskSettings, counterProgressState, counterAlertState, counterSideForRow, createCounter, createDefaultCounters, duplicateCounterSnapshot, findCounterRewindCheckpoint, guidePositionForRow, isCounterSnapshots, isCurrentCounterSnapshots, isLegacyCounterSnapshots, maxCountersForType, normalizeCounterSnapshots, progressGuideForCounter, reanchorProgressGuideForCounter, repeatCounterProgress, repeatCounterStepBlock, setCounterGroupRow, setPatternCounterStartRow, stepAuxiliaryCounter, stepRepeatCounter, taskSchedule, type RepeatCounterStepBlockReason, applyRepeatSettings } from './smartCounter'
+import { advanceLinkedCounters, counterGoalMismatch, applyTaskSettings, counterProgressState, counterAlertState, counterSideForRow, createCounter, createDefaultCounters, duplicateCounterSnapshot, findCounterRewindCheckpoint, guidePositionForRow, isCounterSnapshots, isCurrentCounterSnapshots, isLegacyCounterSnapshots, maxCountersForType, normalizeCounterSnapshots, progressGuideForCounter, reanchorProgressGuideForCounter, repeatCounterProgress, repeatCounterStepBlock, setCounterGroupRow, setPatternCounterStartRow, stepAuxiliaryCounter, stepRepeatCounter, taskSchedule, type RepeatCounterStepBlockReason, applyRepeatSettings } from './smartCounter'
 import type { CounterSnapshot, ProgressGuide } from './types'
 
 describe('counter model', () => {
@@ -533,6 +533,28 @@ describe('counter model', () => {
     it('finds the next task again when linked to a counter that is further back', () => {
       const task = { ...createCounter('task'), linkedToId: 'old', firstTaskRow: 4, interval: 4, total: 8, completedCount: 2, value: 2, nextTaskRow: 28, taskRecords: [{ row: 4, status: 'done' as const }, { row: 8, status: 'done' as const }] }
       expect(applyTaskSettings({ ...task, linkedToId: 'new' }, task, 1)).toMatchObject({ completedCount: 2, nextTaskRow: 12 })
+    })
+
+    it('tells when a linked counter ends on another row than the main goal', () => {
+      const goal = (goalRow: number | null, counter: CounterSnapshot, value = 1) => counterGoalMismatch([main(value, { goalRow }), counter], counter)
+      expect(goal(20, decrease())).toEqual({ kind: 'short', last: 32, goal: 20, rows: 12 })
+      expect(goal(40, decrease())).toEqual({ kind: 'long', last: 32, goal: 40, rows: 8 })
+      expect(goal(32, decrease())).toBeNull()
+      expect(goal(null, decrease())).toBeNull()
+      expect(goal(20, decrease({ linkedToId: undefined }))).toBeNull()
+      const halfway = applyTaskSettings(decrease(), undefined, 21)
+      expect(goal(20, halfway, 21)).toMatchObject({ kind: 'short', last: 32 })
+      const finished = applyTaskSettings(decrease(), undefined, 33)
+      expect(goal(32, finished, 33)).toBeNull()
+      const repeat: CounterSnapshot = { ...createCounter('repeat'), repeatLinkedToId: 'main', repeatStartRow: 5, repeatEndRow: 8, repeatTarget: 3 }
+      expect(goal(16, repeat)).toBeNull()
+      expect(goal(14, applyRepeatSettings(repeat, undefined, 10), 10)).toEqual({ kind: 'short', last: 16, goal: 14, rows: 2 })
+      const pattern: CounterSnapshot = { ...createCounter('pattern'), linkedToId: 'main', startRow: 5, repeatLength: 4 }
+      expect(goal(12, pattern)).toBeNull()
+      expect(goal(14, pattern)).toEqual({ kind: 'pattern', goal: 14, row: 2, length: 4 })
+      expect(goal(3, pattern)).toEqual({ kind: 'before', start: 5, goal: 3 })
+      expect(goal(12, setCounterGroupRow([main(1), pattern], 'main', 10)[1], 10)).toBeNull()
+      expect(goal(20, { ...createCounter('simple'), linkedToId: 'main' })).toBeNull()
     })
 
     it('stops at the last row without hanging', () => {

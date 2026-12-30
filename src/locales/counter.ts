@@ -1,6 +1,10 @@
 /** 카운터 화면 문구. 자동 번역으로 뜻이 틀렸던 말을 뜨개 용어로 바로잡으며 다른 사전보다 우선한다. */
 export const counterTranslations: Record<string, Record<string, string>> = {
   en: {
+    '마지막 단은 {last}단인데 메인 목표단은 {goal}단이에요. 목표단이 {rows}단 모자라요.': 'Ends on row {last}, but the main target is row {goal}. The target is {rows} rows short.',
+    '마지막 단은 {last}단인데 메인 목표단은 {goal}단이에요. 끝난 뒤 {rows}단을 더 떠요.': 'Ends on row {last}, but the main target is row {goal}. You knit {rows} more rows after it ends.',
+    '무늬는 {start}단부터인데 메인 목표단은 {goal}단이에요.': 'The pattern starts on row {start}, but the main target is row {goal}.',
+    '메인 목표단 {goal}단은 무늬 {row}/{length}단에서 끝나요.': 'The main target, row {goal}, ends partway through the pattern at row {row}/{length}.',
     '줄임': 'decrease',
     '늘림': 'increase',
     '반복 단수': 'Rows per repeat',
@@ -45,6 +49,10 @@ export const counterTranslations: Record<string, Record<string, string>> = {
     '다음 단에 {name} {task} 작업이 있어요.': '{name} · next row: {task}',
   },
   ja: {
+    '마지막 단은 {last}단인데 메인 목표단은 {goal}단이에요. 목표단이 {rows}단 모자라요.': '最後は{last}段ですが、メインの目標段は{goal}段です。目標段が{rows}段足りません。',
+    '마지막 단은 {last}단인데 메인 목표단은 {goal}단이에요. 끝난 뒤 {rows}단을 더 떠요.': '最後は{last}段ですが、メインの目標段は{goal}段です。終わったあと{rows}段編みます。',
+    '무늬는 {start}단부터인데 메인 목표단은 {goal}단이에요.': '模様は{start}段からですが、メインの目標段は{goal}段です。',
+    '메인 목표단 {goal}단은 무늬 {row}/{length}단에서 끝나요.': 'メインの目標段{goal}段は、模様の{row}/{length}段で終わります。',
     '줄임': '減らし目',
     '늘림': '増やし目',
     '반복 단수': '1模様の段数',
@@ -89,6 +97,10 @@ export const counterTranslations: Record<string, Record<string, string>> = {
     '다음 단에 {name} {task} 작업이 있어요.': '次の段に{name}の{task}があります。',
   },
   de: {
+    '마지막 단은 {last}단인데 메인 목표단은 {goal}단이에요. 목표단이 {rows}단 모자라요.': 'Endet in Reihe {last}, das Hauptziel ist aber Reihe {goal}. Dem Ziel fehlen {rows} Reihen.',
+    '마지막 단은 {last}단인데 메인 목표단은 {goal}단이에요. 끝난 뒤 {rows}단을 더 떠요.': 'Endet in Reihe {last}, das Hauptziel ist aber Reihe {goal}. Danach folgen noch {rows} Reihen.',
+    '무늬는 {start}단부터인데 메인 목표단은 {goal}단이에요.': 'Das Muster beginnt in Reihe {start}, das Hauptziel ist aber Reihe {goal}.',
+    '메인 목표단 {goal}단은 무늬 {row}/{length}단에서 끝나요.': 'Das Hauptziel, Reihe {goal}, endet mitten im Muster bei Reihe {row}/{length}.',
     '줄임': 'Abnahme',
     '늘림': 'Zunahme',
     '반복 단수': 'Reihen pro Rapport',
@@ -133,6 +145,10 @@ export const counterTranslations: Record<string, Record<string, string>> = {
     '다음 단에 {name} {task} 작업이 있어요.': '{name} · nächste Reihe: {task}',
   },
   da: {
+    '마지막 단은 {last}단인데 메인 목표단은 {goal}단이에요. 목표단이 {rows}단 모자라요.': 'Slutter på pind {last}, men hovedmålet er pind {goal}. Målet mangler {rows} pinde.',
+    '마지막 단은 {last}단인데 메인 목표단은 {goal}단이에요. 끝난 뒤 {rows}단을 더 떠요.': 'Slutter på pind {last}, men hovedmålet er pind {goal}. Derefter strikkes {rows} pinde mere.',
+    '무늬는 {start}단부터인데 메인 목표단은 {goal}단이에요.': 'Mønstret starter på pind {start}, men hovedmålet er pind {goal}.',
+    '메인 목표단 {goal}단은 무늬 {row}/{length}단에서 끝나요.': 'Hovedmålet, pind {goal}, slutter midt i mønstret på pind {row}/{length}.',
     '줄임': 'indtagning',
     '늘림': 'udtagning',
     '반복 단수': 'Pinde pr. rapport',
@@ -177,6 +193,10 @@ export const counterTranslations: Record<string, Record<string, string>> = {
     '다음 단에 {name} {task} 작업이 있어요.': '{name} · næste pind: {task}',
   },
   nb: {
+    '마지막 단은 {last}단인데 메인 목표단은 {goal}단이에요. 목표단이 {rows}단 모자라요.': 'Slutter på pinne {last}, men hovedmålet er pinne {goal}. Målet mangler {rows} pinner.',
+    '마지막 단은 {last}단인데 메인 목표단은 {goal}단이에요. 끝난 뒤 {rows}단을 더 떠요.': 'Slutter på pinne {last}, men hovedmålet er pinne {goal}. Deretter strikkes {rows} pinner til.',
+    '무늬는 {start}단부터인데 메인 목표단은 {goal}단이에요.': 'Mønsteret starter på pinne {start}, men hovedmålet er pinne {goal}.',
+    '메인 목표단 {goal}단은 무늬 {row}/{length}단에서 끝나요.': 'Hovedmålet, pinne {goal}, slutter midt i mønsteret på pinne {row}/{length}.',
     '줄임': 'felling',
     '늘림': 'øking',
     '반복 단수': 'Pinner per rapport',
@@ -221,6 +241,10 @@ export const counterTranslations: Record<string, Record<string, string>> = {
     '다음 단에 {name} {task} 작업이 있어요.': '{name} · neste pinne: {task}',
   },
   fi: {
+    '마지막 단은 {last}단인데 메인 목표단은 {goal}단이에요. 목표단이 {rows}단 모자라요.': 'Päättyy kerrokseen {last}, mutta päätavoite on kerros {goal}. Tavoitteesta puuttuu {rows} krs.',
+    '마지막 단은 {last}단인데 메인 목표단은 {goal}단이에요. 끝난 뒤 {rows}단을 더 떠요.': 'Päättyy kerrokseen {last}, mutta päätavoite on kerros {goal}. Sen jälkeen neulotaan vielä {rows} krs.',
+    '무늬는 {start}단부터인데 메인 목표단은 {goal}단이에요.': 'Kuvio alkaa kerrokselta {start}, mutta päätavoite on kerros {goal}.',
+    '메인 목표단 {goal}단은 무늬 {row}/{length}단에서 끝나요.': 'Päätavoite, kerros {goal}, päättyy kesken kuvion kerrokseen {row}/{length}.',
     '줄임': 'kavennus',
     '늘림': 'lisäys',
     '반복 단수': 'Kerroksia mallikerrassa',

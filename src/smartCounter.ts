@@ -512,6 +512,43 @@ export function taskSchedule(counter: CounterSnapshot, count = 4) {
   return Array.from({ length: Math.min(count, Math.max(0, total - (counter.completedCount ?? 0))) }, (_, index) => first + interval * index).filter((row) => row <= MAX_COUNTER_ROW)
 }
 
+export type CounterGoalMismatch =
+  | { kind: 'short' | 'long'; last: number; goal: number; rows: number }
+  | { kind: 'pattern'; goal: number; row: number; length: number }
+  | { kind: 'before'; start: number; goal: number }
+
+/** 연결된 카운터가 끝나는 단과 기준 카운터의 목표단이 다르면 그 차이를 돌려준다. */
+export function counterGoalMismatch(counters: CounterSnapshot[], counter: CounterSnapshot): CounterGoalMismatch | null {
+  const baseId = counter.kind === 'repeat' ? counter.repeatLinkedToId : counter.linkedToId
+  const goal = baseId ? counters.find((item) => item.id === baseId && item.kind === 'simple')?.goalRow : undefined
+  const row = linkedCounterRow(counters, counter)
+  if (!goal || row === undefined) return null
+  if (counter.kind === 'pattern') {
+    const start = counter.startRow ?? 1
+    const length = counter.repeatLength ?? 1
+    if (goal < start) return { kind: 'before', start, goal }
+    const offset = row < start ? goal - start : (counter.patternRow ?? 1) - 1 + goal - row
+    const patternRow = (offset % length + length) % length + 1
+    return patternRow === length ? null : { kind: 'pattern', goal, row: patternRow, length }
+  }
+  const last = counter.kind === 'task' ? lastTaskRow(counter, row) : counter.kind === 'repeat' ? lastRepeatRow(counter, row) : goal
+  return last === goal ? null : { kind: last > goal ? 'short' : 'long', last, goal, rows: Math.abs(last - goal) }
+}
+
+function lastTaskRow(counter: CounterSnapshot, row: number) {
+  const interval = counter.interval ?? 1
+  const remaining = (counter.total ?? 1) - (counter.completedCount ?? 0)
+  if (remaining > 0) return (settleTask(counter, row).nextTaskRow ?? 1) + (remaining - 1) * interval
+  const recorded = (counter.taskRecords ?? []).map((item) => item.row)
+  return recorded.length ? Math.max(...recorded) : (counter.firstTaskRow ?? 1) + ((counter.total ?? 1) - 1) * interval
+}
+
+function lastRepeatRow(counter: CounterSnapshot, row: number) {
+  const progress = repeatCounterProgress(counter)!
+  if (row < progress.startRow || progress.complete) return progress.startRow + progress.totalRows - 1
+  return row + progress.totalRows - progress.completedRows - 1
+}
+
 /** 단 카운터와 함께 진행하는 카운터를 from단에서 to단으로 옮긴다. */
 function moveLinkedCounters(counters: CounterSnapshot[], baseCounterId: string, from: number, to: number): CounterSnapshot[] {
   return counters.map((counter) => {

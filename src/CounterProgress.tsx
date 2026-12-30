@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { AnimatedNumber } from './AnimatedNumber'
 import { formatNumber, getLocale, t } from './locales/index'
-import { counterProgressState } from './smartCounter'
+import { counterGoalMismatch, counterProgressState } from './smartCounter'
 import type { CounterSnapshot } from './types'
 
 // 푸터는 inline-flex라 일반 공백이 사라진다.
@@ -33,6 +33,19 @@ function repeatLead(row: number | null) {
 
 function taskLead(state: { phase: 'next' | 'now' | 'complete'; row: number }) {
   return state.phase === 'complete' ? t('완료') : state.phase === 'now' ? t('이번 단') : t('다음 {row}단', { row: formatNumber(state.row) })
+}
+
+/** 보조 카운터가 끝나는 단과 메인 목표단이 다를 때의 경고 문구 */
+export function counterGoalWarning(counters: CounterSnapshot[], counter: CounterSnapshot) {
+  const gap = counterGoalMismatch(counters, counter)
+  if (!gap) return ''
+  const goal = formatNumber(gap.goal)
+  if (gap.kind === 'before') return t('무늬는 {start}단부터인데 메인 목표단은 {goal}단이에요.', { start: formatNumber(gap.start), goal })
+  if (gap.kind === 'pattern') return t('메인 목표단 {goal}단은 무늬 {row}/{length}단에서 끝나요.', { goal, row: formatNumber(gap.row), length: formatNumber(gap.length) })
+  const values = { last: formatNumber(gap.last), goal, rows: formatNumber(gap.rows) }
+  return gap.kind === 'short'
+    ? t('마지막 단은 {last}단인데 메인 목표단은 {goal}단이에요. 목표단이 {rows}단 모자라요.', values)
+    : t('마지막 단은 {last}단인데 메인 목표단은 {goal}단이에요. 끝난 뒤 {rows}단을 더 떠요.', values)
 }
 
 export function CounterProgress({ counters, counter }: { counters: CounterSnapshot[]; counter: CounterSnapshot }) {

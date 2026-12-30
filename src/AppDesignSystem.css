@@ -325,6 +325,8 @@
 .number-counter-panel .counter-settings-preview,
 .number-counter-panel .counter-schedule-preview,
 .number-counter-panel .counter-link-editor { padding-inline: 0; border: 0; border-top: 1px solid var(--color-divider); border-radius: 0; color: var(--color-text-secondary); background: transparent; box-shadow: none; }
+.counter-goal-warning { margin: 8px 0 0; padding: 8px 12px; border-left: 2px solid var(--color-warning); color: var(--color-text); background: var(--color-warning-soft); font-size: var(--tool-font-12, 12px); font-weight: 400; line-height: 1.45; overflow-wrap: anywhere; }
+.counter-goal-warning strong { font-weight: 600; }
 .number-counter-panel .counter-storage-error { padding: 8px 0 8px 12px; border: 0; border-left: 2px solid var(--color-danger); border-radius: 0; background: transparent; }
 
 .number-counter-panel,
