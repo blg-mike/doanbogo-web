@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
-import { fiberBlend, listProjectPlans, localeCurrency, money, needleSize, pickUpText, swatchSize, usageError, washedMeasurement, weighingDoubts, withUsage, yarnCost, yarnLength, yarnPlan, yarnPrompt, yarnUsage } from './gaugebook.js'
+import { fiberBlend, labelDoubt, listProjectPlans, localeCurrency, money, needleSize, pickUpText, swatchSize, usageError, washedMeasurement, weighingDoubts, withUsage, yarnCost, yarnLength, yarnPlan, yarnPrompt, yarnUsage } from './gaugebook.js'
 
 describe('gaugebook needle size', () => {
   it('adds mm to plain numbers, including sizes saved before free text was allowed', () => {
@@ -177,6 +177,14 @@ describe('gaugebook AI prompt', () => {
     const shape = (prompt: string) => prompt.split('\n').map((line) => /^(\[|- | {3}- |\d\.)/.exec(line)?.[0] ?? '').join('|')
     expect(shape(text)).toBe(shape(yarnPrompt(record, { size: 'M', margin: '5', have: ['300'] })))
     expect(yarnPrompt({ yarns: [{}, {}] }, { locale, stitch: { en: 'Fair Isle', ja: '配色編み', de: 'Farbmuster', da: 'farvestrik', nb: 'fargestrikk', fi: 'kirjoneule' }[locale] })).not.toBe(yarnPrompt({ yarns: [{}, {}] }, { locale }))
+  })
+
+  it('flags labels no knitting yarn can have', () => {
+    expect(labelDoubt({ labelGrams: '150', labelMeters: '1500' })).toBeNull()
+    expect(labelDoubt({ labelGrams: '200', labelMeters: '824' })).toBeNull()
+    expect(labelDoubt({ labelGrams: '15', labelMeters: '1500' })).toBe(100)
+    expect(labelDoubt({ labelGrams: '1500', labelMeters: '150' })).toBe(0.1)
+    expect(labelDoubt({ labelGrams: '150' })).toBeNull()
   })
 
   it('keeps saved prices in won and formats other currencies for the language', () => {

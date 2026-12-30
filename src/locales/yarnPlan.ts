@@ -31,7 +31,7 @@ export const yarnPlanTranslations: Record<'en' | 'ja' | 'de' | 'da' | 'nb' | 'fi
     '필요 {grams}g': '必要量 {grams}g',
     '{grams}g 부족': '{grams}g不足',
     '보유량 충분': '手持ちで足ります',
-    '게이지북에서 보기': 'ゲージブックで見る',
+    '게이지북에서 보기': 'ゲージ記録で見る',
   },
   de: {
     '필요한 실': 'Benötigtes Garn',
@@ -41,7 +41,7 @@ export const yarnPlanTranslations: Record<'en' | 'ja' | 'de' | 'da' | 'nb' | 'fi
     '필요 {grams}g': '{grams} g benötigt',
     '{grams}g 부족': '{grams} g fehlen',
     '보유량 충분': 'Vorrat reicht',
-    '게이지북에서 보기': 'Im Maschenprobenbuch ansehen',
+    '게이지북에서 보기': 'Unter „Maschenproben“ ansehen',
   },
   da: {
     '필요한 실': 'Nødvendigt garn',
@@ -51,7 +51,7 @@ export const yarnPlanTranslations: Record<'en' | 'ja' | 'de' | 'da' | 'nb' | 'fi
     '필요 {grams}g': '{grams} g nødvendigt',
     '{grams}g 부족': '{grams} g mangler',
     '보유량 충분': 'Du har nok',
-    '게이지북에서 보기': 'Vis i strikkefasthedsbogen',
+    '게이지북에서 보기': 'Vis i Strikkeprøver',
   },
   nb: {
     '필요한 실': 'Garn som trengs',
@@ -61,7 +61,7 @@ export const yarnPlanTranslations: Record<'en' | 'ja' | 'de' | 'da' | 'nb' | 'fi
     '필요 {grams}g': '{grams} g trengs',
     '{grams}g 부족': '{grams} g mangler',
     '보유량 충분': 'Du har nok',
-    '게이지북에서 보기': 'Vis i strikkefasthetsboken',
+    '게이지북에서 보기': 'Vis i Strikkeprøver',
   },
   fi: {
     '필요한 실': 'Tarvittava lanka',
@@ -71,6 +71,6 @@ export const yarnPlanTranslations: Record<'en' | 'ja' | 'de' | 'da' | 'nb' | 'fi
     '필요 {grams}g': 'Tarvitaan {grams} g',
     '{grams}g 부족': '{grams} g puuttuu',
     '보유량 충분': 'Lankaa on riittävästi',
-    '게이지북에서 보기': 'Näytä tiheyskirjassa',
+    '게이지북에서 보기': 'Näytä Mallitilkuissa',
   },
 }

@@ -86,9 +86,10 @@
 .gaugebook .usage tbody th { font-weight: 500; }
 .gaugebook .usage :is(tbody, tfoot) tr { border-top: 1px solid var(--color-divider); }
 .gaugebook .usage tfoot :is(th, td) { font-weight: 700; }
-.gaugebook .usage td small { display: block; }
+.gaugebook .usage td small { display: block; white-space: nowrap; }
 .gaugebook .usage td.short { color: var(--color-danger); font-weight: 700; }
 .gaugebook .usage-error { color: var(--color-danger); }
+.gaugebook [id^="label-note-"]:empty { display: none; }
 .gaugebook .photo-open { display: block; padding: 0; border: 0; border-radius: var(--badge-radius); overflow: hidden; background: transparent; cursor: pointer; }
 .gaugebook .photoStrip { align-items: flex-start; gap: var(--space-3); }
 .gaugebook .photoStrip:empty { display: none; }
