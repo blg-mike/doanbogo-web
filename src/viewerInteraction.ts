@@ -10,9 +10,10 @@ export type WheelInput = {
 export type ZoomFocus = { x: number; y: number; clientX: number; clientY: number; zoom: number; paneId: PaneId; page: number; rotation: number }
 
 export const MIN_ZOOM = 0.5
-export const MAX_ZOOM = 5
+export const MAX_ZOOM = 12
+/** 25%p steps up to 500%, then 100%p steps so high zoom does not need dozens of clicks. */
 export const ZOOM_STEP = 0.25
-export const ZOOM_LEVELS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.25, 3.5, 3.75, 4, 4.25, 4.5, 4.75, 5] as const
+export const ZOOM_LEVELS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.25, 3.5, 3.75, 4, 4.25, 4.5, 4.75, 5, 6, 7, 8, 9, 10, 11, 12] as const
 export const PAGE_SWIPE_MIN_DISTANCE = 64
 export const PAGE_SWIPE_AXIS_RATIO = 1.5
 export const PAGE_SWIPE_MAX_DURATION = 1000

@@ -142,5 +142,4 @@ export const da: Record<string, string> = {
   "완성 실측": "Færdige mål",
   "실 메모": "Garnnoter",
   "사진 도안 만들기": "Fotoopskrift",
-  "배너 닫기": "Luk banner",
 }

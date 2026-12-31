@@ -142,5 +142,4 @@ export const en: Record<string, string> = {
   "완성 실측": "Finished measurements",
   "실 메모": "Yarn notes",
   "사진 도안 만들기": "Photo pattern",
-  "배너 닫기": "Close banner",
 }
