@@ -20,7 +20,7 @@ import { annotationSelectionBounds, clampAnnotationDelta, selectAnnotationsInRec
 import { displayRectToPageRect, focusBandHeightRatio, focusDimOpacity, focusRowSpacing, guideGeometryForRotation, pageRectToDisplayRect } from './focusGeometry'
 import { canStartPaneGesture, clientPointForPagePosition, classifyPageSwipe, classifyWheelInput, isEditableTarget, isPageSwipePointer, isZoomFocusCurrent, MAX_ZOOM, MIN_ZOOM, nearestZoomLevel, PAGE_SWIPE_MAX_DURATION, pagePositionAtClientPoint, pinchPreviewTranslation, regionHighlightPointerAction, scrollOffsetForZoomFocus, suppressTouchFling, visiblePageCrop, visiblePageFocus, wheelActionForBurst, wheelZoom, type WheelInput, type ZoomFocus } from './viewerInteraction'
 import { useDismissiblePopover } from './useDismissiblePopover'
-import { acquireThumbnailCache, getViewerResourcePolicy, MAX_PDF_CANVAS_PIXELS, pdfRasterScale, releaseCanvasWhenSettled, viewerCanvasMemory } from './pdfRenderResources'
+import { acquireThumbnailCache, getViewerResourcePolicy, MAX_PDF_CANVAS_PIXELS, pageRasterPixelLimit, pdfRasterScale, releaseCanvasWhenSettled, viewerCanvasMemory } from './pdfRenderResources'
 import { pdfPageRenderQueue } from './pdfPageRenderQueue'
 import type { LimitedAnnotationKind } from './annotationLimits'
 
@@ -857,7 +857,8 @@ export function PdfPage({ pdf, page, paneId, pane, paneGestureOwnerRef, pageSwip
         const fit = Math.min(Math.max(1, size.width - 24) / fitSize.width, Math.max(1, size.height - 24) / fitSize.height)
         const cssScale = Math.max(0.1, fit * pane.zoom)
         const panePixelLimit = splitView ? resourcePolicy.splitViewPixels : resourcePolicy.singleViewPixels
-        const maxPixels = Math.min(panePixelLimit, Math.floor(viewerCanvasMemory.availableBytes(stagingCanvasKey.current) / 4))
+        viewerCanvasMemory.reclaimBackground()
+        const maxPixels = pageRasterPixelLimit(viewerCanvasMemory, displayCanvasKey.current, stagingCanvasKey.current, panePixelLimit)
         if (!maxPixels) throw new Error('PDF 렌더 메모리를 확보하지 못했습니다. 다른 탭을 닫고 다시 시도해 주세요.')
         let rasterScale = 0
         let rendered = false
@@ -913,17 +914,18 @@ export function PdfPage({ pdf, page, paneId, pane, paneGestureOwnerRef, pageSwip
         }
         const target = canvasRef.current
         if (!target) throw new Error('PDF 화면을 표시할 수 없습니다.')
-        target.width = 0
-        target.height = 0
-        viewerCanvasMemory.release(displayCanvasKey.current)
+        // 자리를 먼저 잡아야 실패해도 이전 화면이 남는다.
+        if (!viewerCanvasMemory.reserve(displayCanvasKey.current, staging.width * staging.height * 4)) {
+          throw new Error('PDF 화면을 표시할 메모리를 확보하지 못했습니다.')
+        }
+        clearCanvas(target)
         target.width = staging.width
         target.height = staging.height
         const targetContext = target.getContext('2d', { alpha: false })
-        if (!targetContext) throw new Error('PDF 화면을 표시할 수 없습니다.')
-        const displayBytes = target.width * target.height * 4
-        if (!viewerCanvasMemory.reserve(displayCanvasKey.current, displayBytes)) {
+        if (!targetContext) {
           clearCanvas(target)
-          throw new Error('PDF 화면을 표시할 메모리를 확보하지 못했습니다.')
+          viewerCanvasMemory.release(displayCanvasKey.current)
+          throw new Error('PDF 화면을 표시할 수 없습니다.')
         }
         target.style.width = base.width * cssScale + 'px'
         target.style.height = base.height * cssScale + 'px'

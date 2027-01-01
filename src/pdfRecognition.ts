@@ -22,7 +22,7 @@ type RecognitionJob = {
 export type PdfRecognitionEvent = { kind: 'result'; result: PageRecognitionRecord } | { kind: 'error' }
 type RecognitionListener = (documentId: string, pageNumber: number, event: PdfRecognitionEvent) => void
 type RecognitionResult = { id: number; links: PdfQrLink[]; error?: true }
-type QrRaster = { pixels: ImageData; originX: number; originY: number; fullWidth: number; fullHeight: number; release: () => void }
+type QrRaster = { pixels: ImageData; originX: number; originY: number; fullWidth: number; fullHeight: number; reclaimed: boolean; release: () => void }
 
 async function createQrWorker() {
   const { default: InlineQrWorker } = await import('./qrDecode.worker?worker&inline')
@@ -114,13 +114,14 @@ function decodeQr(worker: Worker, image: ImageData, onCancelReady: (cancel: () =
   })
 }
 
-function renderQrRaster(page: PDFPageProxy, scale: number, tile: PdfQrTile, fullWidth: number, fullHeight: number, onCancelReady: (cancel: () => void) => void) {
+function renderQrRaster(page: PDFPageProxy, scale: number, tile: PdfQrTile, fullWidth: number, fullHeight: number, onCancelReady: (cancel: () => void) => void, onReclaim: () => void) {
   const renderKey = {}
   return new Promise<QrRaster | null>((resolve, reject) => {
     let renderTask: RenderTask | undefined
     let interrupted = false
     let reserved = false
     let keepReserved = false
+    let raster: QrRaster | null = null
     const memoryKey = {}
     const cancel = pdfPageRenderQueue.enqueue(renderKey, async () => {
       try {
@@ -134,7 +135,13 @@ function renderQrRaster(page: PDFPageProxy, scale: number, tile: PdfQrTile, full
         const viewport = page.getViewport({ scale, offsetX: -tile.left, offsetY: -tile.top })
         const canvas = document.createElement('canvas')
         const bytes = width * height * 8
-        if (!viewerCanvasMemory.reserve(memoryKey, bytes)) {
+        const reclaim = () => {
+          if (!raster) return
+          raster.reclaimed = true
+          raster.release()
+          onReclaim()
+        }
+        if (!viewerCanvasMemory.reserve(memoryKey, bytes, reclaim)) {
           resolve(null)
           return
         }
@@ -160,18 +167,20 @@ function renderQrRaster(page: PDFPageProxy, scale: number, tile: PdfQrTile, full
           if (timedOut) throw new Error('QR 분석 페이지 렌더가 20초 동안 끝나지 않았습니다.')
           const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
           keepReserved = true
-          resolve({
+          raster = {
             pixels,
             originX: tile.left,
             originY: tile.top,
             fullWidth,
             fullHeight,
+            reclaimed: false,
             release: () => {
               if (!reserved) return
               reserved = false
               viewerCanvasMemory.release(memoryKey)
             },
-          })
+          }
+          resolve(raster)
         } finally {
           renderTask = undefined
           canvas.width = 0
@@ -205,6 +214,15 @@ function mapQrRasterLinks(links: PdfQrLink[], raster: QrRaster) {
     width: link.width * raster.pixels.width / raster.fullWidth,
     height: link.height * raster.pixels.height / raster.fullHeight,
   }))
+}
+
+async function decodeRaster(job: RecognitionJob, worker: Worker, raster: QrRaster) {
+  if (raster.reclaimed) throw new RecognitionYieldError()
+  try {
+    return mapQrRasterLinks(await decodeQr(worker, raster.pixels, (cancel) => { job.cancelCurrent = cancel }), raster)
+  } finally {
+    job.cancelCurrent = undefined
+  }
 }
 
 function addUniqueQrLink(links: PdfQrLink[], link: PdfQrLink) {
@@ -286,12 +304,12 @@ async function runJob(job: RecognitionJob) {
         const lowResScale = qrRenderScale(page, 1400, lowResPixels)
         const lowResWidth = Math.max(1, Math.ceil(page.getViewport({ scale: lowResScale }).width))
         const lowResHeight = Math.max(1, Math.ceil(page.getViewport({ scale: lowResScale }).height))
-        qrRaster = await renderQrRaster(page, lowResScale, { left: 0, top: 0, right: lowResWidth, bottom: lowResHeight }, lowResWidth, lowResHeight, (cancel) => { job.cancelCurrent = cancel }).finally(() => { job.cancelCurrent = undefined })
+        qrRaster = await renderQrRaster(page, lowResScale, { left: 0, top: 0, right: lowResWidth, bottom: lowResHeight }, lowResWidth, lowResHeight, (cancel) => { job.cancelCurrent = cancel }, () => job.cancelCurrent?.()).finally(() => { job.cancelCurrent = undefined })
         if (job.cancelled) return
         if (!qrRaster) throw new Error('QR analysis memory is temporarily unavailable.')
         worker = await createQrWorker()
         if (job.cancelled) return
-        qrLinks = mapQrRasterLinks(await decodeQr(worker, qrRaster.pixels, (cancel) => { job.cancelCurrent = cancel }).finally(() => { job.cancelCurrent = undefined }), qrRaster)
+        qrLinks = await decodeRaster(job, worker, qrRaster)
         qrInputMaxDimension = Math.max(qrRaster.pixels.width, qrRaster.pixels.height)
         qrRaster.release()
         qrRaster = null
@@ -302,10 +320,10 @@ async function runJob(job: RecognitionJob) {
           const highResWidth = Math.max(1, Math.ceil(page.getViewport({ scale: highResScale }).width))
           const highResHeight = Math.max(1, Math.ceil(page.getViewport({ scale: highResScale }).height))
           for (const tile of getPdfQrTileBounds(highResWidth, highResHeight)) {
-            qrRaster = await renderQrRaster(page, highResScale, tile, highResWidth, highResHeight, (cancel) => { job.cancelCurrent = cancel }).finally(() => { job.cancelCurrent = undefined })
+            qrRaster = await renderQrRaster(page, highResScale, tile, highResWidth, highResHeight, (cancel) => { job.cancelCurrent = cancel }, () => job.cancelCurrent?.()).finally(() => { job.cancelCurrent = undefined })
             if (job.cancelled) return
             if (!qrRaster) throw new Error('QR analysis memory is temporarily unavailable.')
-            const tileLinks = mapQrRasterLinks(await decodeQr(worker, qrRaster.pixels, (cancel) => { job.cancelCurrent = cancel }).finally(() => { job.cancelCurrent = undefined }), qrRaster)
+            const tileLinks = await decodeRaster(job, worker, qrRaster)
             for (const link of tileLinks) addUniqueQrLink(qrLinks, link)
             qrInputMaxDimension = Math.max(qrInputMaxDimension, Math.max(qrRaster.pixels.width, qrRaster.pixels.height))
             qrRaster.release()

@@ -57,7 +57,7 @@ export function pdfRasterScale(width: number, height: number, cssScale: number, 
 }
 
 export class CanvasMemoryBudget {
-  private readonly allocations = new Map<object, number>()
+  private readonly allocations = new Map<object, { bytes: number; reclaim?: () => void }>()
   private readonly maxBytes: number
 
   constructor(maxBytes = MAX_VIEWER_CANVAS_BYTES) {
@@ -68,15 +68,20 @@ export class CanvasMemoryBudget {
     return this.totalBytes()
   }
 
-  reserve(key: object, bytes: number) {
-    const current = this.allocations.get(key) ?? 0
+  // reclaim을 넘긴 몫은 배경 작업의 것이다. reclaim은 작업을 멈추고 자기 몫을 release해야 한다.
+  reserve(key: object, bytes: number, reclaim?: () => void) {
+    const current = this.allocations.get(key)?.bytes ?? 0
     if (this.totalBytes() - current + bytes > this.maxBytes) return false
-    this.allocations.set(key, bytes)
+    this.allocations.set(key, { bytes, reclaim })
     return true
   }
 
+  reclaimBackground() {
+    for (const { reclaim } of [...this.allocations.values()]) reclaim?.()
+  }
+
   availableBytes(key?: object) {
-    return Math.max(0, this.maxBytes - this.totalBytes() + (key ? this.allocations.get(key) ?? 0 : 0))
+    return Math.max(0, this.maxBytes - this.totalBytes() + (key ? this.allocations.get(key)?.bytes ?? 0 : 0))
   }
 
   release(key: object) {
@@ -85,9 +90,14 @@ export class CanvasMemoryBudget {
 
   private totalBytes() {
     let total = 0
-    for (const bytes of this.allocations.values()) total += bytes
+    for (const { bytes } of this.allocations.values()) total += bytes
     return total
   }
+}
+
+// 그리는 동안에는 이전 화면과 staging이, 옮길 때는 같은 크기의 staging과 새 화면이 함께 메모리를 쓴다.
+export function pageRasterPixelLimit(budget: CanvasMemoryBudget, displayKey: object, stagingKey: object, panePixels: number) {
+  return Math.min(panePixels, Math.floor(budget.availableBytes(stagingKey) / 4), Math.floor(budget.availableBytes(displayKey) / 8))
 }
 
 export const viewerCanvasMemory = new CanvasMemoryBudget(getViewerResourcePolicy().maxCanvasBytes)

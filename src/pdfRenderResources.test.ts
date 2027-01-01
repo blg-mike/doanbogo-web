@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
-import { acquireThumbnailCache, CanvasMemoryBudget, getViewerResourcePolicy, MAX_PDF_CANVAS_PIXELS, MAX_SINGLE_VIEW_PDF_PIXELS, MAX_SPLIT_VIEW_PDF_PIXELS, MAX_THUMBNAIL_CACHE_BYTES, MAX_TOUCH_THUMBNAIL_CACHE_BYTES, MAX_TOUCH_THUMBNAIL_CACHE_ENTRIES, releaseCanvasWhenSettled, ThumbnailCanvasCache, pdfRasterScale } from './pdfRenderResources'
+import { acquireThumbnailCache, CanvasMemoryBudget, getViewerResourcePolicy, MAX_PDF_CANVAS_PIXELS, MAX_SINGLE_VIEW_PDF_PIXELS, MAX_SPLIT_VIEW_PDF_PIXELS, MAX_THUMBNAIL_CACHE_BYTES, MAX_TOUCH_THUMBNAIL_CACHE_BYTES, MAX_TOUCH_THUMBNAIL_CACHE_ENTRIES, pageRasterPixelLimit, releaseCanvasWhenSettled, ThumbnailCanvasCache, pdfRasterScale } from './pdfRenderResources'
 
 describe('PDF render resource limits', () => {
   it('uses lower limits for coarse-pointer devices with multitouch support', () => {
@@ -53,6 +53,41 @@ describe('PDF render resource limits', () => {
     budget.release(firstPane)
     expect(budget.usedBytes).toBe(40)
     expect(budget.availableBytes()).toBe(60)
+  })
+
+  it('leaves room to copy a page raster onto its display canvas while other canvases stay allocated', () => {
+    const policy = getViewerResourcePolicy(true, 2)
+    const budget = new CanvasMemoryBudget(policy.maxCanvasBytes)
+    const display = {}
+    const staging = {}
+    expect(budget.reserve(display, 1_190_000 * 4)).toBe(true)
+    expect(budget.reserve({}, 3_065_384 * 4)).toBe(true)
+
+    const pixels = pageRasterPixelLimit(budget, display, staging, policy.singleViewPixels)
+    expect(pixels).toBeGreaterThan(1_500_000)
+    expect(budget.reserve(staging, pixels * 4)).toBe(true)
+    expect(budget.reserve(display, pixels * 4)).toBe(true)
+    expect(budget.usedBytes).toBeLessThanOrEqual(policy.maxCanvasBytes)
+  })
+
+  it('keeps the pane pixel limit when enough memory is free', () => {
+    const policy = getViewerResourcePolicy(true, 2)
+    expect(pageRasterPixelLimit(new CanvasMemoryBudget(policy.maxCanvasBytes), {}, {}, policy.singleViewPixels)).toBe(policy.singleViewPixels)
+  })
+
+  it('reclaims only background allocations', () => {
+    const budget = new CanvasMemoryBudget(100)
+    const background = {}
+    let reclaimed = 0
+    budget.reserve({}, 30)
+    budget.reserve(background, 60, () => {
+      reclaimed++
+      budget.release(background)
+    })
+    budget.reclaimBackground()
+    expect(budget.usedBytes).toBe(30)
+    budget.reclaimBackground()
+    expect(reclaimed).toBe(1)
   })
 
   it('evicts least recently used canvases and releases their pixels', () => {
