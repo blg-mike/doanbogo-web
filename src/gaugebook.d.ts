@@ -28,6 +28,5 @@ export function pickUpText(stitches: number | null, rows: number | null): string
 export function labelDoubt(yarn: SwatchYarn): number | null
 export function roughWeights(record: UsageRecord): { index: number; low: number; high: number }[]
 export function weighingDoubts(record: UsageRecord): { lengths: number[] | null; heavier: { swatch: number; total: number } | null }
-export function yarnPrompt(record: UsageRecord, wanted?: { size?: string; change?: string; stitch?: string; margin?: string; have?: string[]; locale?: LocaleId }): string
 export function yarnPlan(record: UsageRecord, plan: SwatchPlan): PlannedYarn[]
 export function listProjectPlans(project: string): Promise<ProjectPlan[]>

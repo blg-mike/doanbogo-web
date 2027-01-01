@@ -582,21 +582,6 @@
                   {
                     "type": "TEMPLATE",
                     "key": "parameter",
-                    "value": "prompt_type"
-                  },
-                  {
-                    "type": "TEMPLATE",
-                    "key": "parameterValue",
-                    "value": "{{DLV - prompt_type}}"
-                  }
-                ]
-              },
-              {
-                "type": "MAP",
-                "map": [
-                  {
-                    "type": "TEMPLATE",
-                    "key": "parameter",
                     "value": "project_status"
                   },
                   {
@@ -685,7 +670,7 @@
               {
                 "type": "TEMPLATE",
                 "key": "arg1",
-                "value": "^(page_view|homepage_section_viewed|homepage_section_engaged|homepage_scroll_reached|cta_clicked|language_changed|support_clicked|import_started|import_completed|import_failed|viewer_opened|feature_used|report_created|gauge_calculation_applied|report_export_completed|share|gaugebook_saved|prompt_copied|project_status_changed|tutorial_begin|tutorial_complete|tutorial_skipped|app_installed)$"
+                "value": "^(page_view|homepage_section_viewed|homepage_section_engaged|homepage_scroll_reached|cta_clicked|language_changed|support_clicked|import_started|import_completed|import_failed|viewer_opened|feature_used|report_created|gauge_calculation_applied|report_export_completed|share|gaugebook_saved|project_status_changed|tutorial_begin|tutorial_complete|tutorial_skipped|app_installed)$"
               }
             ]
           }
@@ -1345,30 +1330,6 @@
         "accountId": "0",
         "containerId": "0",
         "variableId": "28",
-        "name": "DLV - prompt_type",
-        "type": "v",
-        "parameter": [
-          {
-            "type": "INTEGER",
-            "key": "dataLayerVersion",
-            "value": "2"
-          },
-          {
-            "type": "BOOLEAN",
-            "key": "setDefaultValue",
-            "value": "false"
-          },
-          {
-            "type": "TEMPLATE",
-            "key": "name",
-            "value": "prompt_type"
-          }
-        ]
-      },
-      {
-        "accountId": "0",
-        "containerId": "0",
-        "variableId": "29",
         "name": "DLV - project_status",
         "type": "v",
         "parameter": [
@@ -1392,7 +1353,7 @@
       {
         "accountId": "0",
         "containerId": "0",
-        "variableId": "30",
+        "variableId": "29",
         "name": "DLV - tutorial_step",
         "type": "v",
         "parameter": [

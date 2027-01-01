@@ -8,7 +8,6 @@ export type AnalyticsEvent =
   | 'report_export_completed'
   | 'share'
   | 'gaugebook_saved'
-  | 'prompt_copied'
   | 'project_status_changed'
   | 'tutorial_begin'
   | 'tutorial_complete'

@@ -30,13 +30,13 @@
 - GTM은 앞 이벤트의 값을 기억한다. 그래서 `track()`이 이벤트마다 쓰지 않는 매개변수를 비운다.
 - 설정 원본은 `docs/gtm/knitpeek-container.json`이며 `node scripts/build-gtm-container.mjs 컨테이너ID`로 만든다. 이벤트나 매개변수를 바꾸면 파일을 다시 만들어 GTM에 가져오고 게시한다. 테스트가 코드·파일·이 문서의 차이를 잡는다.
 
-### 배포 직후 꼭 할 일: 자동 태그 끄기
+### 자동 태그는 실행 조건으로 막는다
 
-GA가 Google 태그를 컨테이너 `GTM-W2DZG8BB`(GA 관리 > 데이터 스트림 > 태그 설정 구성에서 열림)로 바꾸면서 `Google Analytics G-38SHZWCP19` 태그가 생겼다. 이 태그는 모든 페이지에서 걸러지지 않은 실제 주소와 제목으로 `page_view`를 하나 더 보낸다. 코드나 `GTM-TBSN6JTM`의 설정으로는 막지 못한다.
+GA가 Google 태그를 컨테이너 `GTM-W2DZG8BB`(GA 관리 > 데이터 스트림 > 태그 설정 구성에서 열림)로 바꾸면서 `Google Analytics G-38SHZWCP19` 태그가 생겼다. 그대로 두면 모든 페이지에서 걸러지지 않은 실제 주소와 제목으로 `page_view`를 하나 더 보낸다. 2027-01-01에 이 태그의 트리거를 `실행 안 함 - 자동 page_view 차단`(아무도 보내지 않는 맞춤 이벤트 `knitpeek_never_sent`)으로 바꿔 게시했다(버전 4).
 
-- 새 코드(GTM 방식)를 배포한 뒤 이 태그를 일시중지하고 컨테이너를 게시한다.
-- 순서를 바꾸지 않는다. 예전 코드(gtag 방식)에서 먼저 끄면 수집이 모두 멈춘다.
-- 끄기 전까지는 첫 화면의 `page_view`가 두 번 집계된다. 2027-01-01 이전 방문 수치를 볼 때도 감안한다.
+- 이 태그를 일시중지하거나 삭제하지 않는다. 구글이 GA 연결 설정까지 함께 빼서 수집이 모두 멈춘다.
+- 트리거를 `Initialization - All Pages`로 되돌리면 `page_view`가 다시 두 번 집계된다.
+- 2027-01-01 이전 방문 수치는 첫 화면이 두 번 집계된 값이다.
 
 ## 공통 데이터 규칙
 
@@ -67,7 +67,6 @@ GA가 Google 태그를 컨테이너 `GTM-W2DZG8BB`(GA 관리 > 데이터 스트�
 | `report_export_completed` | 보고서 PDF 내보내기 성공 | `format: pdf` | 성공 후 한 번. 파일명·내용 미전송 | 핵심 이벤트, 실시간, 퍼널 탐색 |
 | `share` | 보고서 문구 클립보드 복사 또는 PDF 네이티브 공유 완료 | `method`, `content_type` | 완료한 경로만 기록. 공유 내용·파일명 미전송 | 이벤트, 퍼널 탐색 |
 | `gaugebook_saved` | 게이지북 스와치 기록 또는 프로젝트 실 계산 저장 성공 | `record_type`, `entry_mode` | 저장 성공마다 한 번. 실 이름·게이지·가격·무게 미전송 | 이벤트, 퍼널 탐색 |
-| `prompt_copied` | 게이지북 실 소요량 프롬프트 복사 성공 | `prompt_type` | 복사 성공마다 한 번. 프롬프트 내용 미전송 | 이벤트, 탐색 |
 | `project_status_changed` | 프로젝트 상태를 작업 중·보류·완료로 바꾸어 저장 | `project_status` | 값이 바뀐 경우만. 제목·ID 미전송 | 이벤트, 탐색 |
 | `tutorial_begin` | 뷰어 사용법 시작 | 없음 | 시작할 때마다 한 번 | 이벤트, 퍼널 탐색 |
 | `tutorial_complete` | 뷰어 사용법 마지막 단계에서 완료 | 없음 | 완료마다 한 번 | 이벤트, 퍼널 탐색 |
@@ -76,7 +75,7 @@ GA가 Google 태그를 컨테이너 `GTM-W2DZG8BB`(GA 관리 > 데이터 스트�
 
 ## 맞춤 측정기준 및 보고서
 
-탐색에 필요한 이벤트 범위 맞춤 측정기준: `page_type`, `section_id`, `percent_scrolled`, `cta_id`, `location`, `language`, `previous_language`, `file_type`, `error_code`, `document_type`, `feature_name`, `action`, `gauge_target`, `wash_stage`, `format`, `method`, `content_type`, `record_type`, `entry_mode`, `prompt_type`, `project_status`, `tutorial_step`. UTM 및 GA 기본 페이지 매개변수는 기본 획득·페이지 보고서에서 확인한다.
+탐색에 필요한 이벤트 범위 맞춤 측정기준: `page_type`, `section_id`, `percent_scrolled`, `cta_id`, `location`, `language`, `previous_language`, `file_type`, `error_code`, `document_type`, `feature_name`, `action`, `gauge_target`, `wash_stage`, `format`, `method`, `content_type`, `record_type`, `entry_mode`, `project_status`, `tutorial_step`. 게이지북 프롬프트 기능을 없애 `prompt_type`은 더 이상 보내지 않는다(GA 등록은 남아 있음). UTM 및 GA 기본 페이지 매개변수는 기본 획득·페이지 보고서에서 확인한다.
 
 아래는 반복 분석을 위한 탐색 보고서 구성안이다.
 
@@ -98,11 +97,11 @@ GA4 탐색에는 `KnitPeek 이벤트 활동` 자유 형식 보고서를 저장�
 | 시간대·통화·보관 | Asia/Seoul·KRW·14개월 | KnitPeek 속성 세부정보와 데이터 보관 UI에서 확인·저장 |
 | Google Signals·자동 측정 | 비활성 | KnitPeek 속성 Google Signals 꺼짐, 웹 스트림 향상된 측정 꺼짐 확인 |
 | 맞춤 측정기준 | 이벤트 범위 22개 | 2027-01-01 `record_type`, `entry_mode`, `prompt_type`, `project_status`, `tutorial_step`을 추가해 22개 확인 |
-| GTM 컨테이너 | `GTM-TBSN6JTM` 게시 | 태그 2개·트리거 2개·변수 30개를 게시하고 `gtm.js` 응답 확인 |
+| GTM 컨테이너 | `GTM-TBSN6JTM` 게시 | 태그 2개·트리거 2개·변수 30개를 게시하고 `gtm.js` 응답 확인. 게시본에는 더 이상 보내지 않는 `prompt_copied`·`prompt_type`이 남아 있으나 수집에 영향 없음 |
 | 로컬 빌드 + 실제 GTM (자동 태그를 끈 조건) | 화면마다 `page_view` 1회, 걸러진 주소만 전송 | 운영 주소를 로컬 빌드로 연결하고 GA 요청을 가로채 확인. 홈·안내·영어 FAQ·프로젝트·상세·뷰어·게이지북 모두 1회. 비허용 쿼리와 문서 ID 미전송, utm만 유지 |
-| 추가 이벤트 | 성공 동작만 전송 | 같은 방법으로 `gaugebook_saved`(스와치), `prompt_copied`, `project_status_changed`, `tutorial_begin`, `tutorial_skipped`, 두 영역 보기·집중 보기 확인. `tutorial_complete`, `app_installed`, 카운터 추가, 작업시간 추가, 집중선, 실 계산 저장은 코드 계측만 확인 |
+| 추가 이벤트 | 성공 동작만 전송 | 같은 방법으로 `gaugebook_saved`(스와치), `project_status_changed`, `tutorial_begin`, `tutorial_skipped`, 두 영역 보기·집중 보기 확인. `tutorial_complete`, `app_installed`, 카운터 추가, 작업시간 추가, 집중선, 실 계산 저장은 코드 계측만 확인 |
 | 거부·철회 (GTM 방식) | 요청 0건, 쿠키 삭제 | 거부 시 Google 요청 0건, 철회 뒤 요청 0건·`_ga` 쿠키 0개 확인 |
-| 운영 도착 (GTM 방식) | 실시간 보고서에 표시 | 미배포. 배포와 자동 태그 일시중지 뒤 확인 필요 |
+| 운영 도착 (GTM 방식) | 실시간 보고서에 표시 | 2027-01-01 배포(`1e68029`)와 자동 태그 차단 뒤 확인. 홈·프로젝트·게이지북 방문이 실시간 보고서에 `page_view` 3회로 표시되고, 비허용 쿼리는 전송되지 않음. 동의 전 Google 요청 0건 |
 | 미선택·거부·철회 | Google 태그/수집 요청 0건 | 운영 홈페이지에서 동의 키가 없는 상태로 Google 요청 0건 확인. 거부 시 `_ga` 쿠키가 없고 수집이 중단됨. QA 종료 후 해당 키만 제거해 미선택 상태로 복원 |
 | 허용·라우트 (이전 gtag 방식) | 태그 로드, 고정 화면당 page_view 1회 | 2027-01-01 재확인에서 첫 화면 `page_view` 중복 발견(위 자동 태그 항목). 당시 운영 홈페이지와 앱에서 측정 ID·태그 로드 확인. GA4 실시간 보고서에 `page_view` 확인. 앱 화면 `page_type=projects` 포함 |
 | 뷰어 진입 | 문서 ID 없이 `viewer_opened` 전송 | 저장된 PDF를 열어 GA4 실시간 보고서에서 `viewer_opened` 확인. 매개변수는 문서 유형만 포함 |

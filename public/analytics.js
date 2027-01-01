@@ -9,7 +9,7 @@
     'page_view', 'homepage_section_viewed', 'homepage_section_engaged', 'homepage_scroll_reached',
     'cta_clicked', 'language_changed', 'support_clicked', 'import_started', 'import_completed',
     'import_failed', 'viewer_opened', 'feature_used', 'report_created', 'gauge_calculation_applied',
-    'report_export_completed', 'share', 'gaugebook_saved', 'prompt_copied', 'project_status_changed',
+    'report_export_completed', 'share', 'gaugebook_saved', 'project_status_changed',
     'tutorial_begin', 'tutorial_complete', 'tutorial_skipped', 'app_installed',
   ])
   const strings = {
@@ -126,7 +126,7 @@
     import_started: ['file_type'], import_completed: ['file_type'], import_failed: ['file_type', 'error_code'], viewer_opened: ['document_type'],
     feature_used: ['feature_name', 'action'], report_created: [], gauge_calculation_applied: ['gauge_target', 'wash_stage'],
     report_export_completed: ['format'], share: ['method', 'content_type'],
-    gaugebook_saved: ['record_type', 'entry_mode'], prompt_copied: ['prompt_type'], project_status_changed: ['project_status'],
+    gaugebook_saved: ['record_type', 'entry_mode'], project_status_changed: ['project_status'],
     tutorial_begin: [], tutorial_complete: [], tutorial_skipped: ['tutorial_step'], app_installed: [],
   }
 
@@ -153,7 +153,6 @@
       content_type: ['pattern_file', 'report_caption'],
       record_type: ['swatch', 'plan'],
       entry_mode: ['new', 'edit'],
-      prompt_type: ['yarn_usage'],
       project_status: ['active', 'paused', 'completed'],
       tutorial_step: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
     }

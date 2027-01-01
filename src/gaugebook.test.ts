@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
-import { fiberBlend, labelDoubt, listProjectPlans, localeCurrency, money, needleSize, pickUpText, roughWeights, swatchSize, usageError, washedMeasurement, weighingDoubts, withUsage, yarnCost, yarnLength, yarnPlan, yarnPrompt, yarnUsage } from './gaugebook.js'
+import { fiberBlend, labelDoubt, listProjectPlans, localeCurrency, money, needleSize, pickUpText, roughWeights, swatchSize, usageError, washedMeasurement, weighingDoubts, withUsage, yarnCost, yarnLength, yarnPlan, yarnUsage } from './gaugebook.js'
 
 describe('gaugebook needle size', () => {
   it('adds mm to plain numbers, including sizes saved before free text was allowed', () => {
@@ -140,45 +140,7 @@ describe('gaugebook fibre blend', () => {
   })
 })
 
-describe('gaugebook AI prompt', () => {
-  it('fills in what the swatch knows and marks the rest as unknown', () => {
-    const record = {
-      yarns: [{ name: '메리노', labelGrams: '50', labelMeters: '110', usage: { before: '50', after: '42' } }, {}],
-      usage: { width: '12', height: '15' },
-      measurements: [{ stage: '세탁 후 완전 건조', stitches: '22', rows: '30', width: '11', height: '10' }],
-    }
-    const text = yarnPrompt(record, { size: 'M', margin: '5', have: ['300'] })
-    expect(text).toContain('- 뜰 사이즈: M')
-    expect(text).toContain('모름 × 모름, 가로 12cm × 세로 15cm')
-    expect(text).toContain('20코 × 30단')
-    expect(text).toContain('실 1 (메리노): 스와치에 쓴 무게 8g, 라벨 50g 110m, 가지고 있는 양 300g')
-    expect(text).toContain('실 2: 스와치에 쓴 무게 모름, 라벨 모름, 가지고 있는 양 모름')
-    expect(text).toContain('- 여유분: 5%')
-    expect(text).toContain('실이 몇 g, 몇 m 필요한지')
-    expect(text).toContain('실마다 필요한 길이(m)도 꼭 구해 줘')
-    expect(text).toContain('길이 칸은 비워 두지 마')
-    expect(yarnPrompt(record)).toContain('- 뜰 사이즈: (여기에 적기)')
-    expect(yarnPrompt(record)).toContain('- 바꿔 뜰 부분(기장, 소매 길이 등): 없음\n- 내 스와치 무늬: 모름')
-    expect(yarnPrompt(record, { change: '소매 5cm 길게', stitch: '메리야스뜨기' })).toContain('소매 5cm 길게\n- 내 스와치 무늬: 메리야스뜨기')
-    expect(yarnPrompt({ yarns: [{}] })).not.toContain('합사야')
-  })
-
-  it.each(['en', 'ja', 'de', 'da', 'nb', 'fi'] as const)('writes the whole prompt in %s without Korean left over', (locale) => {
-    const record = {
-      mode: '합사',
-      yarns: [{ name: 'Merino', strands: '2', labelGrams: '50', labelMeters: '110', usage: { before: '50', after: '42' } }, {}],
-      usage: { width: '12', height: '15', washed: '20', measured: false },
-      measurements: [{ stage: '세탁 후 완전 건조', stitches: '22', rows: '30', width: '11', height: '10' }],
-    }
-    const text = yarnPrompt(record, { size: 'M', margin: '5', have: ['300'], locale })
-    expect(text).not.toMatch(/[가-힣]|undefined|\bnull\b|\[object/)
-    for (const value of ['Merino', '50 g / 110 m', '300', '(m)', '(g)']) expect(text).toContain(value)
-    // 순서가 있는 계산·답변 항목 수가 한국어 원문과 같아야 규칙이 빠지지 않는다.
-    const shape = (prompt: string) => prompt.split('\n').map((line) => /^(\[|- | {3}- |\d\.)/.exec(line)?.[0] ?? '').join('|')
-    expect(shape(text)).toBe(shape(yarnPrompt(record, { size: 'M', margin: '5', have: ['300'] })))
-    expect(yarnPrompt({ yarns: [{}, {}] }, { locale, stitch: { en: 'Fair Isle', ja: '配色編み', de: 'Farbmuster', da: 'farvestrik', nb: 'fargestrikk', fi: 'kirjoneule' }[locale] })).not.toBe(yarnPrompt({ yarns: [{}, {}] }, { locale }))
-  })
-
+describe('gaugebook label, scale and price checks', () => {
   it('flags labels no knitting yarn can have', () => {
     expect(labelDoubt({ labelGrams: '150', labelMeters: '1500' })).toBeNull()
     expect(labelDoubt({ labelGrams: '200', labelMeters: '824' })).toBeNull()
@@ -194,9 +156,6 @@ describe('gaugebook AI prompt', () => {
     expect(roughWeights(weighed('154.2', '150'))).toEqual([])
     expect(roughWeights(weighed('100', '50'))).toEqual([])
     expect(roughWeights(weighed('150', ''))).toEqual([])
-    expect(yarnPrompt(weighed('154', '150'))).toContain('실 1 3~5g')
-    expect(yarnPrompt(weighed('154', '150'), { locale: 'en' })).toContain('Yarn 1: 3–5 g')
-    expect(yarnPrompt(weighed('154.2', '150'))).not.toContain('1g 단위로 잰')
   })
 
   it('keeps saved prices in won and formats other currencies for the language', () => {
@@ -220,21 +179,10 @@ describe('gaugebook AI prompt', () => {
     const doubts = weighingDoubts({ mode: '합사', yarns, usage: { unwashed: '7' } })
     expect(doubts.lengths?.map(Math.round)).toEqual([10, 16])
     expect(doubts.heavier).toEqual({ swatch: 7, total: 5 })
-    expect(yarnPrompt({ mode: '합사', yarns, usage: { unwashed: '7' } })).toContain('완성 스와치 무게는 7g인데 쓴 실은 모두 5g이야')
     const even = [{ ...yarns[0], usage: { before: '14', after: '12.4' } }, yarns[1]]
     expect(weighingDoubts({ mode: '합사', yarns: even, usage: { unwashed: '5.6' } })).toEqual({ lengths: null, heavier: null })
     expect(weighingDoubts({ mode: '합사', yarns: [{ ...yarns[0], strands: 2, usage: { before: '14', after: '10.8' } }, yarns[1]] }).lengths).toBeNull()
     expect(weighingDoubts({ mode: '합사', yarns: [{}, {}] })).toEqual({ lengths: null, heavier: null })
-  })
-
-  it('tells the AI about held strands, precise weights and an imported size', () => {
-    const measurements = [{ stage: '세탁 후 완전 건조', stitches: '22', rows: '30', width: '10', height: '10' }, { stage: '블로킹 후 완전 건조', stitches: '20', rows: '30', width: '10', height: '10' }]
-    const text = yarnPrompt({ mode: '합사', yarns: [{ strands: '2', usage: { before: '12.25', after: '12' } }, { strands: 1 }], usage: { measured: true }, measurements })
-    expect(text).toContain('0.25g(2합 전부)')
-    expect(text).toContain('합사야')
-    expect(yarnPrompt({ yarns: [{}, {}] }, { stitch: '배색뜨기' })).toMatch(/배색이야(?![^]*합사야)/)
-    expect(text).toContain('22코 × 30단, 가로 10cm × 세로 10cm (측정 기록에서')
-    expect(text).toContain('(10×10cm, 블로킹 후 완전 건조): 20코 × 30단')
   })
 })
 
