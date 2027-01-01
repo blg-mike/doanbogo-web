@@ -1,3 +1,4 @@
+import { trackAnalytics } from './analytics'
 import { pickUpRatio } from './gaugeResults'
 import { localizedPrompt, promptLanguages } from './gaugebookPrompts.js'
 import { say } from './gaugebookText.js'
@@ -403,7 +404,9 @@ export function mountGaugebook(root, listProjects) {
    const plan=draft.plans.find(p=>p.id===planId);
    if(draft.plans.some(p=>p!==plan&&p.project===plan.project))throw Error(say("이미 이 스와치와 연결한 프로젝트입니다."));
    plan.title=projects?.find(p=>p.key===plan.project)?.title??plan.title;
+   const isNew=!records.find(r=>r.id===draft.id)?.plans?.some(p=>p.id===planId);
    await store(draft,say("계산을 저장했습니다."));
+   trackAnalytics("gaugebook_saved",{record_type:"plan",entry_mode:isNew?"new":"edit"});
   }
   async function store(record,message){
    busy=true;
@@ -455,7 +458,9 @@ export function mountGaugebook(root, listProjects) {
    if(!draft.measurements.every(gauge))throw Error(say("0보다 큰 측정값을 입력해 주세요."));
    if(usageError(draft))throw Error(usageError(draft));
    if(!draft.name.trim())draft.name=say("스와치 {date}",{date:today()});
+   const isNew=!records.some(r=>r.id===draft.id);
    await store(draft,say("기록을 저장했습니다."));
+   trackAnalytics("gaugebook_saved",{record_type:"swatch",entry_mode:isNew?"new":"edit"});
   }
   root.addEventListener("submit",async e=>{
    e.preventDefault();
@@ -548,6 +553,7 @@ export function mountGaugebook(root, listProjects) {
       text.focus({preventScroll:true});text.setSelectionRange(0,text.value.length);
       if(!document.execCommand("copy"))try{await navigator.clipboard.writeText(text.value);}
       catch{throw Error(say("복사하지 못했습니다. 선택된 글을 직접 복사해 주세요."));}
+      trackAnalytics("prompt_copied",{prompt_type:"yarn_usage"});
       toast(say("프롬프트를 복사했습니다."));break;
      }
      case "dropPlan":{

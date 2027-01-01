@@ -1,6 +1,7 @@
 import { formatNumber, t, translateMessage, type LocaleKey } from './locales/index'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { trackAnalytics } from './analytics'
 import { ChevronRight, MapPin, Palette, Plus, Trash2, X } from 'lucide-react'
 import { focusBandHeightRatio, focusDimOpacity, guideGeometryForRotation, guidePositionOffsetAfterMove, pageRectToDisplayRect } from './focusGeometry'
 import type { CounterSnapshot, PageRotation, PageWorkRecord, ProgressGuide, ProgressGuideScreenPosition } from './types'
@@ -731,6 +732,7 @@ export function ProgressLineOverlay({ width, height, strokeScale = 1, cssWidth, 
   function updateFocus(guide: ProgressGuide, enabled: boolean) {
     const focus = guide.focus ?? initialFocusSettings(guide)
     updateGuide(guide.id, { focus: { ...focus, enabled } })
+    if (enabled) trackAnalytics('feature_used', { feature_name: 'focus_line', action: 'activate' })
   }
 
   function beginStyleRange(event: ReactPointerEvent<HTMLInputElement>, guide: ProgressGuide, field: StyleField) {

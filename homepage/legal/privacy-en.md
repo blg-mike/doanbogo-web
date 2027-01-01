@@ -39,7 +39,7 @@ Where European privacy law applies, handling an email inquiry is based on a lega
 
 1. KnitPeek does not transmit imported PDF/photo patterns or locally stored work records to a KnitPeek-operated server or sell that content to advertisers or other third parties.
 2. **Website hosting and analytics:** The site is delivered through Cloudflare Pages. The Cloudflare Web Analytics script measures page views, visits, referring sources, and performance, and sends those measurements to Cloudflare. See the [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/) and [Web Analytics information](https://developers.cloudflare.com/web-analytics/about/).
-3. **Google Analytics 4 (GA4):** When you consent to analytics, Google processes the visit, screen, and feature measurements described in Section 5. The tag does not load before consent. See Section 5 and [Google's Privacy Policy](https://policies.google.com/privacy) for the data involved and how to change your choice.
+3. **Google Analytics 4 (GA4):** When you consent to analytics, Google processes the visit, screen, and feature measurements described in Section 5. The tag and Google Tag Manager, which delivers it, do not load before consent. See Section 5 and [Google's Privacy Policy](https://policies.google.com/privacy) for the data involved and how to change your choice.
 4. Patterns and work records stored only in your browser are not sent to KnitPeek. Hosting-provider request processing is separate from the contents of your local files.
 
 5. If the Operator introduces new personal-data recipients, processors, or international transfers, it will make the disclosures and obtain any consents required by applicable law.

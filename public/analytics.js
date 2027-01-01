@@ -1,6 +1,7 @@
 ;(() => {
   const id = window.KNITPEEK_GA_MEASUREMENT_ID
-  if (!/^G-[A-Z0-9]+$/.test(id || '') || location.hostname !== 'knitpeek.pages.dev') return
+  const containerId = window.KNITPEEK_GTM_CONTAINER_ID
+  if (!/^G-[A-Z0-9]+$/.test(id || '') || !/^GTM-[A-Z0-9]+$/.test(containerId || '') || location.hostname !== 'knitpeek.pages.dev') return
 
   const consentKey = 'knitpeek.analytics.consent.v1'
   const lifetime = 180 * 24 * 60 * 60 * 1000
@@ -8,7 +9,8 @@
     'page_view', 'homepage_section_viewed', 'homepage_section_engaged', 'homepage_scroll_reached',
     'cta_clicked', 'language_changed', 'support_clicked', 'import_started', 'import_completed',
     'import_failed', 'viewer_opened', 'feature_used', 'report_created', 'gauge_calculation_applied',
-    'report_export_completed', 'share',
+    'report_export_completed', 'share', 'gaugebook_saved', 'prompt_copied', 'project_status_changed',
+    'tutorial_begin', 'tutorial_complete', 'tutorial_skipped', 'app_installed',
   ])
   const strings = {
     ko: ['분석 도구 사용을 허용할까요?', '방문 경로와 기능 사용 통계를 개선 목적으로 수집합니다. 도안, 파일명, 프로젝트 내용은 수집하지 않습니다.', '허용', '거부', '분석 설정'],
@@ -26,6 +28,7 @@
   let initialized = false
   let bound = false
   let lastPageSignature = ''
+  let currentPage = {}
   let observedPageSignature = ''
   let lastLanguage = locale()
   let viewedSections = new Set()
@@ -55,12 +58,15 @@
       if (route === 'viewer') return { path: '/app/viewer', type: 'viewer', title: 'KnitPeek Viewer' }
       if (route === 'report') return { path: '/app/report', type: 'report', title: 'KnitPeek Report' }
       if (route === 'chart') return { path: '/app/chart', type: 'chart', title: 'KnitPeek Chart' }
+      if (route === 'gaugebook') return { path: '/app/gaugebook', type: 'gaugebook', title: 'KnitPeek Gaugebook' }
+      if (route === 'projects' && parts[1] === 'new') return { path: '/app/projects/new', type: 'projects', title: 'KnitPeek Projects' }
       if (route === 'projects' && parts.length > 1) return { path: '/app/projects/detail', type: 'projects', title: 'KnitPeek Projects' }
       return { path: '/app/' + (['projects', 'reports'].includes(route) ? route : 'projects'), type: route === 'reports' ? 'report_list' : 'projects', title: route === 'reports' ? 'KnitPeek Reports' : 'KnitPeek Projects' }
     }
-    const info = hash.match(/^page\/(about|guide|features|faq|terms|privacy)$/)?.[1]
-    if (info) return { path: '/legal/' + info, type: info === 'terms' || info === 'privacy' ? 'legal' : 'homepage_info', title: 'KnitPeek ' + info }
-    return { path: '/', type: 'homepage', title: 'KnitPeek' }
+    const [, prefix = '', pathInfo] = location.pathname.match(/^\/((?:en|ja|de|da|nb|fi)\/)?(?:(about|guide|features|faq|terms|privacy)\/?)?(?:index\.html)?$/) || []
+    const info = hash.match(/^page\/(about|guide|features|faq|terms|privacy)$/)?.[1] || pathInfo
+    if (info) return { path: '/' + prefix + info + '/', type: info === 'terms' || info === 'privacy' ? 'legal' : 'homepage_info', title: 'KnitPeek ' + info }
+    return { path: '/' + prefix, type: 'homepage', title: 'KnitPeek' }
   }
 
   function campaign() {
@@ -83,14 +89,8 @@
     const params = new URLSearchParams(campaign())
     const referrer = document.referrer ? new URL(document.referrer).origin : ''
     const pageLocation = location.origin + page.path + (params.size ? '?' + params.toString() : '')
-    window.gtag('config', id, {
-      page_title: page.title,
-      page_location: pageLocation,
-      page_referrer: referrer,
-      send_page_view: false,
-      allow_google_signals: false,
-      allow_ad_personalization_signals: false,
-    })
+    // GTM keeps earlier dataLayer values, so every event carries the sanitized page instead of the real URL.
+    currentPage = { page_title: page.title, page_location: pageLocation, page_referrer: referrer }
     window.KnitPeekAnalytics.track('page_view', {
       page_title: page.title,
       page_location: pageLocation,
@@ -102,61 +102,74 @@
   }
 
   function loadTag() {
+    window['ga-disable-' + id] = false
     if (initialized) {
       window.gtag('consent', 'update', { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' })
       return
     }
     initialized = true
     const tag = analytics()
+    tag('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' })
     tag('consent', 'update', { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' })
     const script = document.createElement('script')
     script.async = true
-    script.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(id)
+    script.src = 'https://www.googletagmanager.com/gtm.js?id=' + encodeURIComponent(containerId)
+    window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' })
     document.head.append(script)
     pageView()
   }
 
+  const parameters = {
+    page_view: ['page_title', 'page_location', 'page_referrer', 'page_type', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'],
+    homepage_section_viewed: ['section_id'], homepage_section_engaged: ['section_id'], homepage_scroll_reached: ['percent_scrolled'],
+    cta_clicked: ['cta_id', 'location'], language_changed: ['language', 'previous_language'], support_clicked: ['location'],
+    import_started: ['file_type'], import_completed: ['file_type'], import_failed: ['file_type', 'error_code'], viewer_opened: ['document_type'],
+    feature_used: ['feature_name', 'action'], report_created: [], gauge_calculation_applied: ['gauge_target', 'wash_stage'],
+    report_export_completed: ['format'], share: ['method', 'content_type'],
+    gaugebook_saved: ['record_type', 'entry_mode'], prompt_copied: ['prompt_type'], project_status_changed: ['project_status'],
+    tutorial_begin: [], tutorial_complete: [], tutorial_skipped: ['tutorial_step'], app_installed: [],
+  }
+
   function track(name, params = {}) {
     if (consent !== true || !events.has(name) || typeof window.gtag !== 'function') return
-    const allowed = {
-      page_view: ['page_title', 'page_location', 'page_referrer', 'page_type', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'],
-      homepage_section_viewed: ['section_id'], homepage_section_engaged: ['section_id'], homepage_scroll_reached: ['percent_scrolled'],
-      cta_clicked: ['cta_id', 'location'], language_changed: ['language', 'previous_language'], support_clicked: ['location'],
-      import_started: ['file_type'], import_completed: ['file_type'], import_failed: ['file_type', 'error_code'], viewer_opened: ['document_type'],
-      feature_used: ['feature_name', 'action'], report_created: [], gauge_calculation_applied: ['gauge_target', 'wash_stage'],
-      report_export_completed: ['format'], share: ['method', 'content_type'],
-    }[name]
+    const allowed = parameters[name]
     const values = {
-      page_type: ['homepage', 'homepage_info', 'legal', 'projects', 'report', 'viewer', 'chart', 'report_list'],
+      page_type: ['homepage', 'homepage_info', 'legal', 'projects', 'report', 'viewer', 'chart', 'report_list', 'gaugebook'],
       section_id: ['hero', 'features', 'record-band', 'faq', 'closing-cta'],
       percent_scrolled: [25, 50, 75, 90],
       cta_id: ['start_now', 'open_projects'],
-      location: ['header', 'mobile_nav', 'hero', 'record_band', 'closing', 'info_page', 'footer', 'homepage', 'homepage_info', 'legal', 'projects', 'report', 'viewer', 'chart', 'report_list'],
+      location: ['header', 'mobile_nav', 'hero', 'record_band', 'closing', 'info_page', 'footer', 'homepage', 'homepage_info', 'legal', 'projects', 'report', 'viewer', 'chart', 'report_list', 'gaugebook'],
       language: ['ko', 'en', 'ja', 'de', 'da', 'nb', 'fi', 'auto'],
       previous_language: ['ko', 'en', 'ja', 'de', 'da', 'nb', 'fi'],
       file_type: ['pdf', 'photos'],
       error_code: ['invalid_or_storage', 'storage_quota', 'import_failed', 'save_failed', 'image_decode', 'unsupported_image', 'file_read', 'image_convert', 'empty_input'],
       document_type: ['pdf', 'photos'],
-      feature_name: ['progress_line', 'counter', 'timer', 'annotation', 'chart', 'report', 'gauge_calculator'],
-      action: ['activate', 'start', 'pause', 'step', 'pen', 'highlight', 'erase', 'text', 'select_region', 'highlight_region', 'toggle', 'open', 'apply', 'export'],
+      feature_name: ['progress_line', 'counter', 'timer', 'annotation', 'chart', 'report', 'gauge_calculator', 'split_view', 'focus_view', 'focus_line'],
+      action: ['activate', 'start', 'pause', 'step', 'pen', 'highlight', 'erase', 'text', 'select_region', 'highlight_region', 'toggle', 'open', 'apply', 'export', 'create', 'add'],
       gauge_target: ['primary', 'additional'],
       wash_stage: ['before', 'after'],
       format: ['pdf'],
       method: ['native', 'clipboard'],
       content_type: ['pattern_file', 'report_caption'],
+      record_type: ['swatch', 'plan'],
+      entry_mode: ['new', 'edit'],
+      prompt_type: ['yarn_usage'],
+      project_status: ['active', 'paused', 'completed'],
+      tutorial_step: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
     }
     const safe = {}
     for (const [key, value] of Object.entries(params)) {
       if (!allowed.includes(key) || !(typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')) continue
       if (typeof value === 'string' && (value.length > 150 || value.includes('@'))) continue
       if (values[key] && !values[key].includes(value)) continue
-      if (key === 'page_title' && !/^KnitPeek(?: (?:Viewer|Report|Chart|Projects|Reports|about|guide|features|faq|terms|privacy))?$/.test(value)) continue
-      if (key === 'page_location' && !/^https:\/\/knitpeek\.pages\.dev\/(?:|app\/(?:projects(?:\/detail)?|reports|report|viewer|chart)|legal\/(?:about|guide|features|faq|terms|privacy))(?:\?utm_[a-z]+=[^&]{1,100}(?:&utm_[a-z]+=[^&]{1,100})*)?$/.test(value)) continue
+      if (key === 'page_title' && !/^KnitPeek(?: (?:Viewer|Report|Chart|Projects|Reports|Gaugebook|about|guide|features|faq|terms|privacy))?$/.test(value)) continue
+      if (key === 'page_location' && !/^https:\/\/knitpeek\.pages\.dev\/(?:app\/(?:projects(?:\/(?:detail|new))?|reports|report|viewer|chart|gaugebook)|(?:(?:en|ja|de|da|nb|fi)\/)?(?:(?:about|guide|features|faq|terms|privacy)\/)?)(?:\?utm_[a-z]+=[^&]{1,100}(?:&utm_[a-z]+=[^&]{1,100})*)?$/.test(value)) continue
       if (key === 'page_referrer' && value && (() => { try { const url = new URL(value); return url.origin !== value || !['http:', 'https:'].includes(url.protocol) } catch { return true } })()) continue
       if (key.startsWith('utm_') && !/^[a-zA-Z0-9._-]{1,100}$/.test(value)) continue
       safe[key] = value
     }
-    window.gtag('event', name, safe)
+    const cleared = Object.fromEntries(Object.values(parameters).flat().map((key) => [key, undefined]))
+    window.dataLayer.push({ ...cleared, ...currentPage, ...safe, event: name })
   }
 
   function saveConsent(allow) {
@@ -168,6 +181,7 @@
       observeHome()
     }
     else {
+      window['ga-disable-' + id] = true
       if (typeof window.gtag === 'function') window.gtag('consent', 'update', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' })
       lastPageSignature = ''
       resetPageMetrics()
@@ -262,8 +276,17 @@
         observeHome()
       }
     }
+    window.addEventListener('appinstalled', () => track('app_installed'))
     window.addEventListener('hashchange', routeChange)
     window.addEventListener('popstate', routeChange)
+    // The app router moves with pushState, which fires neither hashchange nor popstate.
+    for (const method of ['pushState', 'replaceState']) {
+      const original = history[method]
+      history[method] = function (...args) {
+        original.apply(this, args)
+        routeChange()
+      }
+    }
     observeHome()
   }
 

@@ -39,7 +39,7 @@ Der europeisk personvernlov gjelder, behandles en e-posthenvendelse på et retts
 
 1. KnitPeek sender ikke importerte PDF-/fotooppskrifter eller lokalt lagrede arbeidsopplysninger til en server som KnitPeek driver, og selger ikke innholdet til annonsører eller andre tredjeparter.
 2. **Nettstedshosting og analyse:** Nettstedet leveres via Cloudflare Pages. Cloudflare Web Analytics-skriptet måler sidevisninger, besøk, henvisningskilder og ytelse og sender målingene til Cloudflare. Se [Cloudflares personvernerklæring](https://www.cloudflare.com/privacypolicy/) og [Web Analytics](https://developers.cloudflare.com/web-analytics/about/).
-3. **Google Analytics 4 (GA4):** Når du samtykker til analyse, behandler Google målinger av besøk, skjermer og funksjoner som beskrevet i punkt 5. Taggen lastes ikke før du samtykker. Se punkt 5 og [Googles personvernregler](https://policies.google.com/privacy) for informasjon om dataene og hvordan du endrer valget ditt.
+3. **Google Analytics 4 (GA4):** Når du samtykker til analyse, behandler Google målinger av besøk, skjermer og funksjoner som beskrevet i punkt 5. Taggen og Google Tag Manager, som leverer den, lastes ikke før du samtykker. Se punkt 5 og [Googles personvernregler](https://policies.google.com/privacy) for informasjon om dataene og hvordan du endrer valget ditt.
 4. Oppskrifter og arbeidsopplysninger som bare er lagret i nettleseren, sendes ikke til KnitPeek. Vertsleverandørens forespørselsbehandling er atskilt fra innholdet i de lokale filene dine.
 
 5. Hvis Operatøren innfører nye mottakere, databehandlere eller overføringer til andre land, gis informasjonen og innhentes samtykkene som gjeldende lov krever.

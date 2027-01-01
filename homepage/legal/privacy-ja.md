@@ -39,7 +39,7 @@
 
 1. KnitPeek は、取り込まれたPDF・写真の編み図やローカルの作業記録を運営者のサーバーへ送信せず、広告主などの第三者にも販売しません。
 2. **ウェブサイトのホスティングと分析:** サイトは Cloudflare Pages で提供されます。Cloudflare Web Analytics のスクリプトがページビュー、訪問数、参照元およびパフォーマンスを測定し、その測定情報を Cloudflare に送信します。詳しくは[Cloudflare プライバシーポリシー](https://www.cloudflare.com/privacypolicy/)と[Web Analytics](https://developers.cloudflare.com/web-analytics/about/)をご確認ください。
-3. **Google Analytics 4（GA4）:** 分析に同意した場合、Google は第5項に記載する訪問・画面・機能の測定情報を処理します。タグは同意前には読み込まれません。対象情報と設定の変更方法は第5項および[Google プライバシーポリシー](https://policies.google.com/privacy)をご確認ください。
+3. **Google Analytics 4（GA4）:** 分析に同意した場合、Google は第5項に記載する訪問・画面・機能の測定情報を処理します。タグと、それを配信する Google タグ マネージャーは、同意前には読み込まれません。対象情報と設定の変更方法は第5項および[Google プライバシーポリシー](https://policies.google.com/privacy)をご確認ください。
 4. ブラウザー内だけに保存された編み図や作業記録はKnitPeekに送信されません。ホスティング事業者によるリクエスト処理と、ローカルファイルの内容は別のものです。
 
 5. 運営者が新たな個人情報の提供先、処理委託先、国外移転を導入する場合、適用法令に従って説明し、必要な同意を取得します。

@@ -1242,6 +1242,7 @@ export default function Viewer() {
     setFooterMoreOpen(false)
     setZoomMenuOpen(false)
     const nextTutorial = { mode: 'steps' as const, step: 0 }
+    trackAnalytics('tutorial_begin')
     viewerTutorialStateRef.current = nextTutorial
     setViewerTutorial(nextTutorial)
   }, [id, tutorialBlocked, focusView, thumbnailCollapsed, counterPanelVisible, workTimeRecordOpen, miniBarOpen, miniBarSettingsOpen, headerMoreOpen, footerMoreOpen, zoomMenuOpen, onWorkTimeRecordOpenChange, setMiniBarSettingsOpen])
@@ -1277,8 +1278,15 @@ export default function Viewer() {
     })
   }, [id, onWorkTimeRecordOpenChange, setMiniBarSettingsOpen])
 
-  const skipViewerTutorial = useCallback(() => closeViewerTutorial('dismissed'), [closeViewerTutorial])
-  const finishViewerTutorial = useCallback(() => closeViewerTutorial('completed'), [closeViewerTutorial])
+  const skipViewerTutorial = useCallback(() => {
+    const current = viewerTutorialStateRef.current
+    if (current) trackAnalytics('tutorial_skipped', { tutorial_step: current.mode === 'steps' ? current.step + 1 : 0 })
+    closeViewerTutorial('dismissed')
+  }, [closeViewerTutorial])
+  const finishViewerTutorial = useCallback(() => {
+    if (viewerTutorialStateRef.current) trackAnalytics('tutorial_complete')
+    closeViewerTutorial('completed')
+  }, [closeViewerTutorial])
   const moveViewerTutorial = useCallback((offset: -1 | 1) => {
     const current = viewerTutorialStateRef.current
     if (current?.mode !== 'steps') return
@@ -2743,11 +2751,13 @@ export default function Viewer() {
     onWorkTimeRecordOpenChange(false)
     onWorkTimePanelBlockingChange(false)
     setFocusViewUi({ documentId: id, enabled: true })
+    trackAnalytics('feature_used', { feature_name: 'focus_view', action: 'activate' })
     window.requestAnimationFrame(() => focusRestoreButtonRef.current?.focus())
   }
 
   function toggleSplit() {
     if (!snapshot) return
+    if (!snapshot.split) trackAnalytics('feature_used', { feature_name: 'split_view', action: 'activate' })
     mutateSnapshot((current) => ({
       ...current,
       split: !current.split,

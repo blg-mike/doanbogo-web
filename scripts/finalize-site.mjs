@@ -27,9 +27,11 @@ await access(resolve(site, 'naver1f644b8cc6ed553b658077693132e8fb.html'))
 const analyticsSnippet = `<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "d2e427151c4b4346877074b9e67d3c93"}'></script><!-- End Cloudflare Web Analytics -->`
 const gaMeasurementId = process.env.VITE_GA_MEASUREMENT_ID ?? ''
 if (gaMeasurementId && !/^G-[A-Z0-9]+$/.test(gaMeasurementId)) throw new Error('VITE_GA_MEASUREMENT_ID must be a GA4 measurement ID.')
+// GTM 컨테이너 ID는 공개 값이며 설정 원본은 docs/gtm/knitpeek-container.json이다.
+const gtmContainerId = JSON.parse(await readFile(resolve(root, 'docs/gtm/knitpeek-container.json'), 'utf8')).containerVersion.container.publicId
 if (gaMeasurementId) await access(resolve(app, 'analytics.js'))
 const gaSnippet = gaMeasurementId
-  ? `<script>window.KNITPEEK_GA_MEASUREMENT_ID=${JSON.stringify(gaMeasurementId)}</script><script defer src="/app/analytics.js"></script>`
+  ? `<script>window.KNITPEEK_GA_MEASUREMENT_ID=${JSON.stringify(gaMeasurementId)};window.KNITPEEK_GTM_CONTAINER_ID=${JSON.stringify(gtmContainerId)}</script><script defer src="/app/analytics.js"></script>`
   : ''
 // build-homepage.mjs writes one page per locale and informational route, plus sitemap.xml.
 const homepageLocales = ['ko', 'en', 'ja', 'de', 'da', 'nb', 'fi']

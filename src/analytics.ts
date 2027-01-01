@@ -7,6 +7,12 @@ export type AnalyticsEvent =
   | 'gauge_calculation_applied'
   | 'report_export_completed'
   | 'share'
+  | 'gaugebook_saved'
+  | 'prompt_copied'
+  | 'project_status_changed'
+  | 'tutorial_begin'
+  | 'tutorial_complete'
+  | 'tutorial_skipped'
 
 declare global {
   interface Window {

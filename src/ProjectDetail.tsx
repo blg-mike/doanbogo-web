@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Archive, Check, FileText, RotateCcw, Trash2 } from 'lucide-react'
 import AppNavigation from './AppNavigation'
+import { trackAnalytics } from './analytics'
 import { deleteChart, deleteDocument, getHomeProject, listHomeReports, renameChart, renameDocument, saveHomeProject, updateTags, type KnittingReportSummary } from './storage'
 import type { HomeProject, HomeProjectStatus } from './types'
 import { formatWorkTime } from './workTime'
@@ -91,6 +92,7 @@ export default function ProjectDetail() {
     if (!project) return
     const next = { ...project, status }
     await saveHomeProject(next); setProject(next)
+    if (status !== project.status) trackAnalytics('project_status_changed', { project_status: status })
   }
 
   async function archiveProject() {

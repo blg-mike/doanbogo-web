@@ -39,7 +39,7 @@
 
 1. 니트피크는 이용자가 가져온 PDF·사진 도안과 로컬 작업 기록을 운영자 서버로 전송하거나 광고주 등 제3자에게 판매하지 않습니다.
 2. **웹사이트 호스팅 및 분석:** 사이트는 Cloudflare Pages를 통해 제공됩니다. Cloudflare Web Analytics 스크립트는 페이지 조회·방문·참조 출처와 성능 지표를 측정해 Cloudflare로 전송합니다. 자세한 내용은 [Cloudflare 개인정보 처리방침](https://www.cloudflare.com/privacypolicy/)과 [Web Analytics 안내](https://developers.cloudflare.com/web-analytics/about/)를 참고하세요.
-3. **Google Analytics 4(GA4):** 이용자가 분석에 동의한 경우 Google이 제5항에 설명한 방문·화면·기능 측정 정보를 처리합니다. 태그는 동의 전에 로드되지 않습니다. 처리 항목과 동의 변경 방법은 제5항 및 [Google 개인정보처리방침](https://policies.google.com/privacy)을 확인해 주세요.
+3. **Google Analytics 4(GA4):** 이용자가 분석에 동의한 경우 Google이 제5항에 설명한 방문·화면·기능 측정 정보를 처리합니다. 태그와 이를 불러오는 Google 태그 관리자는 동의 전에 로드되지 않습니다. 처리 항목과 동의 변경 방법은 제5항 및 [Google 개인정보처리방침](https://policies.google.com/privacy)을 확인해 주세요.
 4. 브라우저에만 저장된 도안과 작업 기록은 니트피크 운영자에게 전송되지 않습니다. 호스팅 제공자의 접속 처리와 이용자의 로컬 파일 처리는 구분됩니다.
 
 5. 법령에서 허용하거나 요구하는 경우를 제외하고, 운영자가 새롭게 개인정보를 제공·위탁·국외이전하게 되면 관련 법령에 맞는 안내 및 필요한 동의 절차를 진행합니다.

@@ -1,6 +1,7 @@
 import { formatNumber, t, type LocaleKey } from './locales/index'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent as ReactFocusEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
+import { trackAnalytics } from './analytics'
 import { ArrowDownUp, Bell, Check, ChevronDown, ChevronLeft, ChevronUp, Copy, GripVertical, Hash, Minus, MoreHorizontal, MoveDiagonal, Plus, Repeat, Repeat2, RotateCcw, Settings, Trash2, Vibrate, Volume2, X } from 'lucide-react'
 import type { CounterKind, CounterSnapshot, CounterTimerLinkMode, PatternGuide, ViewerSnapshot } from './types'
 import { MAX_COUNTER_ROW, MAX_COUNTERS_PER_TYPE, alignCounterToRow, applyRepeatSettings, applyTaskSettings, counterProgressState, createCounter, duplicateCounterSnapshot, maxCountersForType, linkedCounterRow, repeatCounterProgress, setCounterGroupRow, setPatternCounterStartRow, taskSchedule } from './smartCounter'
@@ -929,14 +930,20 @@ export default function CounterPanel({
     const copy = duplicateCounterSnapshot(counter, copyName(counter.name), linkedCounterRow(counters, counter))
     const next = [...counters, copy]
     const saved = (await onChange(next, '카운터 복제')) !== false
-    if (saved) onCounterAdded(copy.id)
+    if (saved) {
+      onCounterAdded(copy.id)
+      trackAnalytics('feature_used', { feature_name: 'counter', action: 'create' })
+    }
     return saved
   }
 
   async function saveCounterDraft(next: CounterSnapshot[], label: string) {
     const added = next.find((counter) => !counters.some((item) => item.id === counter.id))
     const saved = (await onChange(next, label)) !== false
-    if (saved && added) onCounterAdded(added.id)
+    if (saved && added) {
+      onCounterAdded(added.id)
+      trackAnalytics('feature_used', { feature_name: 'counter', action: 'create' })
+    }
     return saved
   }
 

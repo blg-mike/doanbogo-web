@@ -1,6 +1,7 @@
 import { Minimize2, Pause, Play } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
+import { trackAnalytics } from './analytics'
 import { t } from './locales'
 import { AnimatedNumber } from './AnimatedNumber'
 import { addDocumentWorkSessions, addDocumentWorkTime, resetDocumentWorkTime } from './storage'
@@ -186,6 +187,7 @@ export default function DocumentWorkTimer({ documentId, initialTotalWorkTimeMs, 
     const operation = (async () => {
       try {
         const totals = await addDocumentWorkTime(documentId, milliseconds, workDate)
+        trackAnalytics('feature_used', { feature_name: 'timer', action: 'add' })
         if (activeRef.current) {
           const currentDate = localWorkDateKey()
           const currentDateTotal = totals.workTimeDays.find((day) => day.date === currentDate)?.elapsedMs ?? 0
